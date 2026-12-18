@@ -1,0 +1,239 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
+
+type Entry = {
+  id: string
+  date: string
+  nf: string
+  orderNumber: string
+  checkbox: boolean
+  value: string
+  branch: string
+  cnpj: string
+  supplier: string
+  issueDate: string
+  dueDate: string
+  notes: string
+}
+
+const DB_NAME = 'lancamentos-ti-local'
+const STORE_NAME = 'meses'
+const branches = ['201', '202', '205', '206']
+
+function createEntry(): Entry {
+  return {
+    id: crypto.randomUUID(),
+    date: new Date().toISOString().slice(0, 10),
+    nf: '', orderNumber: '', checkbox: false, value: '', branch: '', cnpj: '', supplier: '',
+    issueDate: '', dueDate: '', notes: '',
+  }
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1)
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME, { keyPath: 'month' })
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function loadMonth(month: string): Promise<Entry[] | null> {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(month)
+    request.onsuccess = () => resolve(request.result?.entries ?? null)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function saveMonth(month: string, entries: Entry[]) {
+  const db = await openDatabase()
+  return new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, 'readwrite')
+    transaction.objectStore(STORE_NAME).put({ month, entries, updatedAt: new Date().toISOString() })
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+  })
+}
+
+function formatDate(value: string) {
+  if (!value) return ''
+  const date = new Date(`${value}T12:00:00`)
+  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(date).replace('.', '')
+}
+
+function digits(value: string) { return value.replace(/\D/g, '') }
+function maskCnpj(value: string) {
+  const raw = digits(value).slice(0, 14)
+  return raw.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2')
+}
+function parseCurrency(value: string) {
+  const raw = value.replace(/[^\d,]/g, '').replace(',', '.')
+  return raw ? Number(raw) : 0
+}
+function formatCurrencyInput(value: string) {
+  const numeric = parseCurrency(value)
+  return numeric ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(numeric) : ''
+}
+function dayDifference(issue: string, due: string) {
+  if (!issue || !due) return ''
+  const diff = Math.round((new Date(`${due}T12:00:00`).getTime() - new Date(`${issue}T12:00:00`).getTime()) / 86400000)
+  return String(diff)
+}
+function monthLabel(value: string) {
+  const [year, month] = value.split('-').map(Number)
+  return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
+}
+
+export function LaunchTable() {
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [entries, setEntries] = useState<Entry[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoaded(false)
+    loadMonth(month).then((saved) => {
+      if (!active) return
+      setEntries(saved ?? Array.from({ length: 5 }, createEntry))
+      setLoaded(true)
+    }).catch(() => {
+      if (active) { setEntries(Array.from({ length: 5 }, createEntry)); setLoaded(true); setSaveState('error') }
+    })
+    return () => { active = false }
+  }, [month])
+
+  useEffect(() => {
+    if (!loaded) return
+    setSaveState('saving')
+    const timeout = window.setTimeout(() => {
+      saveMonth(month, entries).then(() => setSaveState('saved')).catch(() => setSaveState('error'))
+    }, 350)
+    return () => window.clearTimeout(timeout)
+  }, [entries, loaded, month])
+
+  const updateEntry = useCallback((id: string, field: keyof Entry, value: string | boolean) => {
+    setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, [field]: value } : entry))
+  }, [])
+
+  const visibleEntries = useMemo(() => entries.filter((entry) => {
+    const needle = search.trim().toLowerCase()
+    return !needle || [entry.nf, entry.orderNumber, entry.cnpj, entry.supplier, entry.notes].some((value) => value.toLowerCase().includes(needle))
+  }), [entries, search])
+
+  const total = entries.reduce((sum, entry) => sum + parseCurrency(entry.value), 0)
+  const finished = entries.filter((entry) => entry.checkbox).length
+
+  function changeMonth(offset: number) {
+    const [year, monthNumber] = month.split('-').map(Number)
+    const date = new Date(year, monthNumber - 1 + offset, 1)
+    setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`)
+  }
+
+  function exportCsv() {
+    const headers = ['DATA', 'NF', 'NF+9', 'Nº PED', 'STATUS PEDIDO', 'PEDIDO', 'CONFERIDO', 'PRÉ-NOTA', 'VALOR', 'FILIAL', 'EST', 'CNPJ', 'S_CARACTER', 'FORNECEDOR', 'DT EMISSÃO', 'DT VENCIMENTO', 'DIAS', 'OBSERVAÇÃO']
+    const rows = entries.map((entry) => {
+      const nf = digits(entry.nf)
+      const status = entry.orderNumber ? '●' : ''
+      const est = ({ '201': 'SC', '202': 'SP', '205': 'GO', '206': 'RP' } as Record<string, string>)[entry.branch] ?? ''
+      return [formatDate(entry.date), nf, nf ? nf.padStart(9, '0') : '', entry.orderNumber, status, nf && entry.orderNumber ? 'OK' : '', entry.checkbox ? 'SIM' : 'NÃO', nf ? (entry.checkbox ? 'FEITO' : 'PEND') : '', entry.value, entry.branch, est, entry.cnpj, digits(entry.cnpj), entry.supplier, entry.issueDate, entry.dueDate, dayDifference(entry.issueDate, entry.dueDate), entry.notes]
+    })
+    const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell ?? '').replaceAll('"', '""')}"`).join(';')).join('\n')
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `lancamentos-ti-${month}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="topbar">
+        <div className="brand-mark" aria-hidden="true">LT</div>
+        <div className="brand-copy"><strong>Lançamentos TI</strong><span>Controle mensal de documentos</span></div>
+        <div className="topbar-spacer" />
+        <div className={`save-indicator ${saveState}`} aria-live="polite">
+          {saveState === 'saved' ? <Check size={15} /> : saveState === 'saving' ? <Save size={15} /> : <Database size={15} />}
+          {saveState === 'saved' ? 'Salvo neste dispositivo' : saveState === 'saving' ? 'Salvando…' : 'Falha ao salvar'}
+        </div>
+        <button className="button button-outline export-button" onClick={exportCsv}><Download size={16} /> Exportar CSV</button>
+      </header>
+
+      <section className="page-shell">
+        <div className="page-heading">
+          <div>
+            <div className="eyebrow">OPERAÇÃO · FINANCEIRO</div>
+            <h1>Controle de lançamentos</h1>
+            <p>Organize notas, pedidos e vencimentos em um só lugar.</p>
+          </div>
+          <div className="month-picker" aria-label="Selecionar mês">
+            <button className="icon-button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button>
+            <span>{monthLabel(month)}</span>
+            <button className="icon-button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button>
+          </div>
+        </div>
+
+        <div className="summary-row">
+          <div className="summary-card"><span>Lançamentos</span><strong>{entries.length}</strong><small>linhas neste mês</small></div>
+          <div className="summary-card"><span>Pré-notas concluídas</span><strong>{finished}<small className="summary-suffix"> / {entries.length}</small></strong><small>marcadas como feitas</small></div>
+          <div className="summary-card total-card"><span>Valor lançado</span><strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)}</strong><small>soma dos valores preenchidos</small></div>
+          <div className="local-note"><Database size={17} /><span>Seus dados ficam guardados localmente neste navegador.</span></div>
+        </div>
+
+        <div className="table-toolbar">
+          <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
+          <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
+        </div>
+
+        <div className="table-frame">
+          <div className="table-scroll">
+            <table>
+              <thead><tr>
+                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CONFERIDO</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENCIMENTO</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
+              <tbody>
+                {visibleEntries.map((entry, index) => {
+                  const nf = digits(entry.nf)
+                  const state = ({ '201': 'SC', '202': 'SP', '205': 'GO', '206': 'RP' } as Record<string, string>)[entry.branch] ?? ''
+                  const pending = Boolean(nf) && !entry.checkbox
+                  return <tr key={entry.id}>
+                    <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
+                    <td><label className="date-cell"><span>{formatDate(entry.date) || '—'}</span><input aria-label="Data do lançamento" type="date" value={entry.date} onChange={(event) => updateEntry(entry.id, 'date', event.target.value)} /></label></td>
+                    <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value))} placeholder="Número" /></td>
+                    <td className="computed mono">{nf ? nf.padStart(9, '0') : <span className="muted">—</span>}</td>
+                    <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value))} placeholder="Nº pedido" /></td>
+                    <td className="center"><span className={`dot-status ${entry.orderNumber ? 'active' : ''}`} title={entry.orderNumber ? 'Pedido preenchido' : 'Aguardando pedido'} /></td>
+                    <td className="center"><span className={`order-status ${nf && entry.orderNumber ? 'complete' : ''}`}>{nf && entry.orderNumber ? 'OK' : '—'}</span></td>
+                    <td className="center"><input className="status-checkbox" aria-label="Marcar pré-nota como feita" type="checkbox" checked={entry.checkbox} onChange={(event) => updateEntry(entry.id, 'checkbox', event.target.checked)} /></td>
+                    <td><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
+                    <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="R$ 0,00" /></td>
+                    <td><select className="cell-select" aria-label="Filial" value={entry.branch} onChange={(event) => updateEntry(entry.id, 'branch', event.target.value)}><option value="">—</option>{branches.map((branch) => <option key={branch}>{branch}</option>)}</select></td>
+                    <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
+                    <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateEntry(entry.id, 'cnpj', maskCnpj(event.target.value))} placeholder="00.000.000/0000-00" /></td>
+                    <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
+                    <td><input className="cell-input" aria-label="Fornecedor" value={entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} placeholder="Fornecedor" /></td>
+                    <td><input className="cell-input date-input" aria-label="Data de emissão" type="date" value={entry.issueDate} onChange={(event) => updateEntry(entry.id, 'issueDate', event.target.value)} /></td>
+                    <td><input className="cell-input date-input" aria-label="Data de vencimento" type="date" value={entry.dueDate} onChange={(event) => updateEntry(entry.id, 'dueDate', event.target.value)} /></td>
+                    <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
+                    <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
+                    <td><button className="row-delete" aria-label="Remover linha" onClick={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}><RotateCcw size={14} /></button></td>
+                  </tr>
+                })}
+                {visibleEntries.length === 0 && <tr><td colSpan={20} className="empty-row">Nenhum lançamento encontrado. Ajuste a busca ou adicione uma linha.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="table-footer"><span>Exibindo {visibleEntries.length} de {entries.length} linhas</span><span>As alterações são salvas automaticamente</span></div>
+        </div>
+
+        <footer className="page-footer"><span>LANÇAMENTOS TI <span className="footer-dot">·</span> DADOS LOCAIS</span><span>Para manter seus dados seguros, exporte uma cópia CSV regularmente.</span></footer>
+      </section>
+    </main>
+  )
+}
