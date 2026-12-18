@@ -62,7 +62,9 @@ async function saveMonth(month: string, entries: Entry[]) {
 function formatDate(value: string) {
   if (!value) return ''
   const date = new Date(`${value}T12:00:00`)
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(date).replace('.', '')
+  const day = new Intl.DateTimeFormat('pt-BR', { day: '2-digit' }).format(date)
+  const month = new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(date).replace('.', '')
+  return `${day}/${month[0].toUpperCase()}${month.slice(1)}`
 }
 
 function digits(value: string) { return value.replace(/\D/g, '') }

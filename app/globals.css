@@ -56,7 +56,7 @@ button { cursor: pointer; }
 h1 { font-size: clamp(25px, 3vw, 32px); line-height: 1.15; letter-spacing: -.045em; margin: 0; color: #243942; }
 .page-heading p { color: #71808a; margin: 8px 0 0; font-size: 13px; }
 .month-picker { height: 40px; border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; gap: 12px; background: white; padding: 0 6px; }
-.month-picker span { min-width: 130px; text-align: center; font-size: 12px; font-weight: 700; text-transform: capitalize; }
+.month-picker span { min-width: 130px; text-align: center; font-size: 12px; font-weight: 700; }
 .icon-button { border: 0; background: transparent; color: #52646d; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; }
 .icon-button:hover { background: #f0f4f5; }
 .summary-row { display: grid; grid-template-columns: 1fr 1.25fr 1.3fr 1.5fr; gap: 12px; margin-bottom: 25px; }
