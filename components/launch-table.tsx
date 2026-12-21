@@ -234,6 +234,7 @@ export function LaunchTable() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [suppliersLoaded, setSuppliersLoaded] = useState(false)
   const tableScrollRef = useRef<HTMLDivElement>(null)
+  const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
@@ -276,12 +277,21 @@ export function LaunchTable() {
 
   useEffect(() => {
     if (!loaded) return
+    pendingMonthSaveRef.current = { month, entries }
     setSaveState('saving')
     const timeout = window.setTimeout(() => {
+      pendingMonthSaveRef.current = null
       saveMonth(month, entries).then(() => setSaveState('saved')).catch(() => setSaveState('error'))
     }, 350)
     return () => window.clearTimeout(timeout)
   }, [entries, loaded, month])
+
+  useEffect(() => () => {
+    const pending = pendingMonthSaveRef.current
+    if (!pending) return
+    pendingMonthSaveRef.current = null
+    saveMonth(pending.month, pending.entries).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!loaded || !suppliersLoaded) return
