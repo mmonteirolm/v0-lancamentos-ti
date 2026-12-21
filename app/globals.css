@@ -114,9 +114,10 @@ tbody tr:hover td { background: #fbfcfc; }
 .cell-input::placeholder { color: #b1b9bd; }
 .cell-select { width: 100%; appearance: auto; }
 .currency-input { text-align: right; }
-.date-cell { position: relative; width: 100%; display: block; color: #50636c; font-size: 11px; text-align: center; cursor: pointer; }
-.date-cell input { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer; }
-.date-cell:focus-within { box-shadow: 0 0 0 2px #176b7017; border-radius: 4px; }
+.date-cell { position: relative; width: 100%; height: 31px; display: flex; align-items: center; justify-content: center; color: #50636c; font-size: 11px; text-align: center; cursor: pointer; border-radius: 5px; user-select: none; }
+.date-cell:hover { background: #fff; box-shadow: inset 0 0 0 1px #e4eaec; }
+.date-cell input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; cursor: pointer; }
+.date-cell:focus-within { box-shadow: 0 0 0 2px #176b7017; }
 .date-cell.masked-date { font-size: 10.5px; letter-spacing: -.01em; }
 .date-cell.empty { color: #b1b9bd; }
 .computed { color: #52636b; font-size: 10px; }

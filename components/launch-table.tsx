@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 
@@ -21,15 +21,22 @@ type Entry = {
 
 const DB_NAME = 'lancamentos-ti-local'
 const STORE_NAME = 'meses'
+const STORE_VERSION = 2
 const branches = ['201', '202', '205', '206']
+
+type StoredMonth = { month: string; entries: Entry[]; updatedAt: string; version?: number }
 
 function createEntry(): Entry {
   return {
     id: crypto.randomUUID(),
-    date: new Date().toISOString().slice(0, 10),
+    date: '',
     nf: '', orderNumber: '', checkbox: false, value: '', branch: '', cnpj: '', supplier: '',
     issueDate: '', dueDate: '', notes: '',
   }
+}
+
+function hasOnlyDate(entry: Entry) {
+  return Boolean(entry.date) && !entry.nf && !entry.orderNumber && !entry.checkbox && !entry.value && !entry.branch && !entry.cnpj && !entry.supplier && !entry.issueDate && !entry.dueDate && !entry.notes
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -45,7 +52,12 @@ async function loadMonth(month: string): Promise<Entry[] | null> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
     const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(month)
-    request.onsuccess = () => resolve(request.result?.entries ?? null)
+    request.onsuccess = () => {
+      const record = request.result as StoredMonth | undefined
+      if (!record) { resolve(null); return }
+      const entries = record.entries ?? []
+      resolve(record.version === STORE_VERSION ? entries : entries.map((entry) => hasOnlyDate(entry) ? { ...entry, date: '' } : entry))
+    }
     request.onerror = () => reject(request.error)
   })
 }
@@ -54,7 +66,7 @@ async function saveMonth(month: string, entries: Entry[]) {
   const db = await openDatabase()
   return new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, 'readwrite')
-    transaction.objectStore(STORE_NAME).put({ month, entries, updatedAt: new Date().toISOString() })
+    transaction.objectStore(STORE_NAME).put({ month, entries, updatedAt: new Date().toISOString(), version: STORE_VERSION })
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error)
   })
@@ -91,12 +103,29 @@ function monthLabel(value: string) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
 }
 
+function clearDateOnKey(event: KeyboardEvent<HTMLInputElement>, clear: () => void) {
+  if (event.key === 'Backspace' || event.key === 'Delete') {
+    event.preventDefault()
+    clear()
+  }
+}
+
+function openDatePicker(event: MouseEvent<HTMLInputElement>) {
+  const input = event.currentTarget
+  if (typeof input.showPicker !== 'function') return
+  try {
+    input.showPicker()
+  } catch {
+    // showPicker rejects if the picker is already opening from the native calendar button.
+  }
+}
+
 function DateField({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
   const [year, month, day] = value ? value.split('-') : []
   return (
     <label className={`date-cell masked-date ${value ? '' : 'empty'}`}>
-      <span>{value ? `${day}/${month}/${year}` : '00/00/0000'}</span>
-      <input aria-label={label} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+      <span aria-hidden="true">{value ? `${day}/${month}/${year}` : '00/00/0000'}</span>
+      <input aria-label={label} type="date" value={value} onChange={(event) => onChange(event.target.value)} onClick={openDatePicker} onKeyDown={(event) => clearDateOnKey(event, () => onChange(''))} />
     </label>
   )
 }
@@ -228,7 +257,7 @@ export function LaunchTable() {
                   const pending = Boolean(nf) && !entry.checkbox
                   return <tr key={entry.id}>
                     <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
-                    <td><label className="date-cell"><span>{formatDate(entry.date) || '—'}</span><input aria-label="Data do lançamento" type="date" value={entry.date} onChange={(event) => updateEntry(entry.id, 'date', event.target.value)} /></label></td>
+                    <td><label className="date-cell"><span aria-hidden="true">{formatDate(entry.date) || '—'}</span><input aria-label="Data do lançamento" type="date" value={entry.date} onChange={(event) => updateEntry(entry.id, 'date', event.target.value)} onClick={openDatePicker} onKeyDown={(event) => clearDateOnKey(event, () => updateEntry(entry.id, 'date', ''))} /></label></td>
                     <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value).slice(0, 9))} placeholder="Nº NF" /></td>
                     <td className="computed mono">{nf ? nf.padStart(9, '0') : <span className="muted">—</span>}</td>
                     <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value).slice(0, 5))} placeholder="00000" /></td>
