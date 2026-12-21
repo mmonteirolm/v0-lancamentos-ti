@@ -169,39 +169,27 @@ export function LaunchTable() {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <header className="topbar">
-        <div className="brand-mark" aria-hidden="true">LT</div>
-        <div className="brand-copy"><strong>Lançamentos TI</strong><span>Controle mensal de documentos</span></div>
-        <div className="topbar-spacer" />
-        <div className={`save-indicator ${saveState}`} aria-live="polite">
-          {saveState === 'saved' ? <Check size={15} /> : saveState === 'saving' ? <Save size={15} /> : <Database size={15} />}
-          {saveState === 'saved' ? 'Salvo neste dispositivo' : saveState === 'saving' ? 'Salvando…' : 'Falha ao salvar'}
-        </div>
-        <button className="button button-outline export-button" onClick={exportCsv}><Download size={16} /> Exportar CSV</button>
-      </header>
-
       <section className="page-shell">
         <div className="page-heading">
-          <div>
-            <div className="eyebrow">OPERAÇÃO · FINANCEIRO</div>
-            <h1>Controle de lançamentos</h1>
-            <p>Organize notas, pedidos e vencimentos em um só lugar.</p>
-          </div>
-          <div className="month-picker" aria-label="Selecionar mês">
-            <button className="icon-button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button>
-            <span>{monthLabel(month)}</span>
-            <button className="icon-button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button>
+          <h1>Lançamentos TI</h1>
+          <div className="header-actions">
+            <div className={`save-indicator ${saveState}`} aria-live="polite">
+              {saveState === 'saved' ? <Check size={15} /> : saveState === 'saving' ? <Save size={15} /> : <Database size={15} />}
+              {saveState === 'saved' ? 'Salvo neste dispositivo' : saveState === 'saving' ? 'Salvando…' : 'Falha ao salvar'}
+            </div>
+            <button className="button button-outline export-button" onClick={exportCsv}><Download size={16} /> Exportar CSV</button>
+            <div className="month-picker" aria-label="Selecionar mês">
+              <button className="icon-button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button>
+              <span>{monthLabel(month)}</span>
+              <button className="icon-button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button>
+            </div>
           </div>
         </div>
 
         <div className="summary-row">
-          <div className="summary-card"><span>Lançamentos</span><strong>{entries.length}</strong><small>linhas neste mês</small></div>
-          <div className="summary-card"><span>Pré-notas concluídas</span><strong>{finished}<small className="summary-suffix"> / {entries.length}</small></strong><small>marcadas como feitas</small></div>
+          <div className="summary-card summary-card-count"><span>Lançamentos</span><strong>{entries.length}</strong><small>linhas neste mês</small></div>
+          <div className="summary-card summary-card-pre"><span>Pré-notas concluídas</span><strong>{finished}<small className="summary-suffix"> / {entries.length}</small></strong><small>marcadas como feitas</small></div>
           <div className="summary-card total-card"><span>Valor lançado</span><strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)}</strong><small>soma dos valores preenchidos</small></div>
-          <div className="local-note"><Database size={17} /><span>Seus dados ficam guardados localmente neste navegador.</span></div>
-        </div>
-
-        <div className="table-toolbar">
           <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
           <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
         </div>
