@@ -15,15 +15,15 @@
 
 ## Decisions, constraints & rationale
 
-- Framework: Next.js.
+- Framework: Next.js, migrado da v15→v16→voltou para **Next.js 15**.
+- Ambiente/plataforma não suporta Turbopack; Next 16 travava a inicialização do preview. Next 15 usa Webpack por padrão e funciona tanto no comando do ambiente (`next dev` direto) quanto nos scripts do projeto.
 - Instruções globais do usuário residem em `.bolt/prompt`; não duplicá-las aqui.
-- Ambiente/plataforma não suporta o modo de dev Turbopack do Next.js; projeto configurado para usar Webpack (modo compatível).
-- Dependências do projeto requerem workspace configurado corretamente (uma entrada ausente na config de workspace chegou a bloquear a instalação; já corrigida).
-- Build de verificação passou após essas correções.
+- Workspace configurado corretamente (entrada ausente chegou a bloquear instalação; já corrigida).
+- Build de verificação passou após as correções.
 
 ## Open questions & assumptions
 
 - Qual o objetivo do app e o público-alvo?
 - Preferências de design, identidade visual ou bibliotecas de UI?
 - Requisitos de autenticação ou banco de dados ainda não especificados.
-- Confirmar se o preview carrega corretamente após as correções.
+- Confirmar se o preview carrega após downgrade para Next 15 (usuário ainda não confirmou).
