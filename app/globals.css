@@ -76,24 +76,38 @@ h1 { font-size: clamp(25px, 3vw, 32px); line-height: 1.15; letter-spacing: -.045
 .toolbar-actions { display: flex; gap: 8px; }
 .table-frame { overflow: hidden; background: white; border: 1px solid var(--border); border-radius: 9px; }
 .table-scroll { overflow: auto; max-height: calc(100vh - 410px); min-height: 270px; }
-table { width: 100%; min-width: 2050px; border-collapse: separate; border-spacing: 0; font-size: 11px; }
+table { width: calc(161ch + 579px); min-width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 11px; }
+col.col-index { width: 36px; }
+col.col-date { width: calc(7ch + 14px); }
+col.col-nf, col.col-nf9 { width: calc(9ch + 14px); }
+col.col-nped { width: calc(6ch + 14px); }
+col.col-status, col.col-pedido, col.col-conferido, col.col-prenota { width: calc(7ch + 14px); }
+col.col-valor { width: calc(10ch + 14px); }
+col.col-filial { width: 76px; }
+col.col-est { width: 45px; }
+col.col-cnpj { width: calc(19ch + 14px); }
+col.col-scaracter { width: calc(15ch + 14px); }
+col.col-fornecedor { width: calc(33ch + 14px); }
+col.col-emissao, col.col-vencimento { width: calc(11ch + 14px); }
+col.col-dias { width: calc(3ch + 14px); }
+col.col-observacao { width: 171px; }
+col.col-actions { width: 41px; }
 thead { position: sticky; top: 0; z-index: 2; }
-th { background: #f7f9fa; color: #6c7b83; height: 40px; padding: 0 9px; text-align: left; font-size: 9px; letter-spacing: .055em; font-weight: 750; border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { height: 49px; border-bottom: 1px solid #edf0f1; padding: 0 8px; white-space: nowrap; color: #344751; }
+th { background: #f7f9fa; color: #6c7b83; height: 40px; padding: 0 4px; text-align: left; font-size: 8.5px; letter-spacing: .015em; font-weight: 750; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { height: 49px; border-bottom: 1px solid #edf0f1; padding: 0 4px; white-space: nowrap; color: #344751; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: #fbfcfc; }
-.row-number { width: 42px; text-align: center; color: #9aa5a9; font: 10px 'Geist Mono', monospace; }
-.cell-input, .cell-select { border: 1px solid transparent; background: transparent; height: 31px; border-radius: 5px; padding: 0 6px; width: 86px; color: #30434c; font-size: 11px; }
+.row-number { width: 36px; text-align: center; color: #9aa5a9; font: 10px 'Geist Mono', monospace; }
+.cell-input, .cell-select { border: 1px solid transparent; background: transparent; height: 31px; border-radius: 5px; padding: 0 2px; width: 100%; min-width: 0; color: #30434c; font-size: 11px; }
 .cell-input:hover, .cell-select:hover { border-color: #e4eaec; background: #fff; }
 .cell-input::placeholder { color: #b1b9bd; }
-.cell-input[type=date] { width: 128px; color: #50636c; font-size: 10px; }
-.cell-input[type=date]::-webkit-calendar-picker-indicator { opacity: .5; }
-.cell-select { width: 60px; appearance: auto; }
-.cnpj-input { width: 145px; }
-.currency-input { width: 100px; text-align: right; }
-.notes-input { width: 155px; }
-.date-cell { position: relative; width: 58px; display: block; color: #50636c; font-size: 11px; text-align: center; cursor: pointer; }
+.cell-select { width: 100%; appearance: auto; }
+.currency-input { text-align: right; }
+.date-cell { position: relative; width: 100%; display: block; color: #50636c; font-size: 11px; text-align: center; cursor: pointer; }
 .date-cell input { opacity: 0; position: absolute; inset: 0; width: 100%; cursor: pointer; }
+.date-cell:focus-within { box-shadow: 0 0 0 2px #176b7017; border-radius: 4px; }
+.date-cell.masked-date { font-size: 10.5px; letter-spacing: -.01em; }
+.date-cell.empty { color: #b1b9bd; }
 .computed { color: #52636b; font-size: 10px; }
 .mono { font-family: 'Geist Mono', monospace; letter-spacing: -.04em; }
 .muted { color: #b5bec1; }

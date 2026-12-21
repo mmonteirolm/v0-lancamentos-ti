@@ -77,8 +77,8 @@ function parseCurrency(value: string) {
   return raw ? Number(raw) : 0
 }
 function formatCurrencyInput(value: string) {
-  const numeric = parseCurrency(value)
-  return numeric ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(numeric) : ''
+  const numeric = Math.min(parseCurrency(value), 99999.99)
+  return numeric ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(numeric) : ''
 }
 function dayDifference(issue: string, due: string) {
   if (!issue || !due) return ''
@@ -88,6 +88,16 @@ function dayDifference(issue: string, due: string) {
 function monthLabel(value: string) {
   const [year, month] = value.split('-').map(Number)
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
+}
+
+function DateField({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
+  const [year, month, day] = value ? value.split('-') : []
+  return (
+    <label className={`date-cell masked-date ${value ? '' : 'empty'}`}>
+      <span>{value ? `${day}/${month}/${year}` : '00/00/0000'}</span>
+      <input aria-label={label} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  )
 }
 
 export function LaunchTable() {
@@ -197,6 +207,28 @@ export function LaunchTable() {
         <div className="table-frame">
           <div className="table-scroll">
             <table>
+              <colgroup>
+                <col className="col-index" />
+                <col className="col-date" />
+                <col className="col-nf" />
+                <col className="col-nf9" />
+                <col className="col-nped" />
+                <col className="col-status" />
+                <col className="col-pedido" />
+                <col className="col-conferido" />
+                <col className="col-prenota" />
+                <col className="col-valor" />
+                <col className="col-filial" />
+                <col className="col-est" />
+                <col className="col-cnpj" />
+                <col className="col-scaracter" />
+                <col className="col-fornecedor" />
+                <col className="col-emissao" />
+                <col className="col-vencimento" />
+                <col className="col-dias" />
+                <col className="col-observacao" />
+                <col className="col-actions" />
+              </colgroup>
               <thead><tr>
                 <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CONFERIDO</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENCIMENTO</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
               <tbody>
@@ -207,21 +239,21 @@ export function LaunchTable() {
                   return <tr key={entry.id}>
                     <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
                     <td><label className="date-cell"><span>{formatDate(entry.date) || '—'}</span><input aria-label="Data do lançamento" type="date" value={entry.date} onChange={(event) => updateEntry(entry.id, 'date', event.target.value)} /></label></td>
-                    <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value))} placeholder="Número" /></td>
+                    <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value).slice(0, 9))} placeholder="Nº NF" /></td>
                     <td className="computed mono">{nf ? nf.padStart(9, '0') : <span className="muted">—</span>}</td>
-                    <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value))} placeholder="Nº pedido" /></td>
+                    <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value).slice(0, 5))} placeholder="00000" /></td>
                     <td className="center"><span className={`dot-status ${entry.orderNumber ? 'active' : ''}`} title={entry.orderNumber ? 'Pedido preenchido' : 'Aguardando pedido'} /></td>
                     <td className="center"><span className={`order-status ${nf && entry.orderNumber ? 'complete' : ''}`}>{nf && entry.orderNumber ? 'OK' : '—'}</span></td>
                     <td className="center"><input className="status-checkbox" aria-label="Marcar pré-nota como feita" type="checkbox" checked={entry.checkbox} onChange={(event) => updateEntry(entry.id, 'checkbox', event.target.checked)} /></td>
                     <td><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
-                    <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="R$ 0,00" /></td>
+                    <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></td>
                     <td><select className="cell-select" aria-label="Filial" value={entry.branch} onChange={(event) => updateEntry(entry.id, 'branch', event.target.value)}><option value="">—</option>{branches.map((branch) => <option key={branch}>{branch}</option>)}</select></td>
                     <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
                     <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateEntry(entry.id, 'cnpj', maskCnpj(event.target.value))} placeholder="00.000.000/0000-00" /></td>
                     <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input" aria-label="Fornecedor" value={entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} placeholder="Fornecedor" /></td>
-                    <td><input className="cell-input date-input" aria-label="Data de emissão" type="date" value={entry.issueDate} onChange={(event) => updateEntry(entry.id, 'issueDate', event.target.value)} /></td>
-                    <td><input className="cell-input date-input" aria-label="Data de vencimento" type="date" value={entry.dueDate} onChange={(event) => updateEntry(entry.id, 'dueDate', event.target.value)} /></td>
+                    <td><DateField label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
+                    <td><DateField label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
                     <td><button className="row-delete" aria-label="Remover linha" onClick={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}><RotateCcw size={14} /></button></td>
