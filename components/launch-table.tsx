@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
+import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 
 type Entry = {
   id: string
@@ -106,6 +107,7 @@ export function LaunchTable() {
   const [loaded, setLoaded] = useState(false)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [search, setSearch] = useState('')
+  const tableScrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let active = true
@@ -205,7 +207,7 @@ export function LaunchTable() {
         </div>
 
         <div className="table-frame">
-          <div className="table-scroll">
+          <div className="table-scroll" id="launch-table-scroll" ref={tableScrollRef}>
             <table>
               <colgroup>
                 <col className="col-index" />
@@ -263,6 +265,7 @@ export function LaunchTable() {
               </tbody>
             </table>
           </div>
+          <TableHorizontalScrollbar scrollRef={tableScrollRef} controlsId="launch-table-scroll" label="Rolagem horizontal da tabela de lançamentos" />
           <div className="table-footer"><span>Exibindo {visibleEntries.length} de {entries.length} linhas</span><span>As alterações são salvas automaticamente</span></div>
         </div>
 
