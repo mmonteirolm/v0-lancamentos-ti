@@ -1,7 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
+import { digits, maskCnpj } from '@/lib/cnpj'
+import { MONTHS_STORE, openDatabase } from '@/lib/local-db'
+import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 
 type Entry = {
@@ -19,8 +23,6 @@ type Entry = {
   notes: string
 }
 
-const DB_NAME = 'lancamentos-ti-local'
-const STORE_NAME = 'meses'
 const STORE_VERSION = 2
 const branches = ['201', '202', '205', '206']
 
@@ -39,19 +41,10 @@ function hasOnlyDate(entry: Entry) {
   return Boolean(entry.date) && !entry.nf && !entry.orderNumber && !entry.checkbox && !entry.value && !entry.branch && !entry.cnpj && !entry.supplier && !entry.issueDate && !entry.dueDate && !entry.notes
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME, { keyPath: 'month' })
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
 async function loadMonth(month: string): Promise<Entry[] | null> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(month)
+    const request = db.transaction(MONTHS_STORE, 'readonly').objectStore(MONTHS_STORE).get(month)
     request.onsuccess = () => {
       const record = request.result as StoredMonth | undefined
       if (!record) { resolve(null); return }
@@ -65,8 +58,8 @@ async function loadMonth(month: string): Promise<Entry[] | null> {
 async function saveMonth(month: string, entries: Entry[]) {
   const db = await openDatabase()
   return new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readwrite')
-    transaction.objectStore(STORE_NAME).put({ month, entries, updatedAt: new Date().toISOString(), version: STORE_VERSION })
+    const transaction = db.transaction(MONTHS_STORE, 'readwrite')
+    transaction.objectStore(MONTHS_STORE).put({ month, entries, updatedAt: new Date().toISOString(), version: STORE_VERSION })
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error)
   })
@@ -108,11 +101,6 @@ function maskFullDate(value: string) {
   return `${raw.slice(0, 2)}/${raw.slice(2, 4)}/${raw.slice(4)}`
 }
 
-function digits(value: string) { return value.replace(/\D/g, '') }
-function maskCnpj(value: string) {
-  const raw = digits(value).slice(0, 14)
-  return raw.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2')
-}
 function parseCurrency(value: string) {
   const raw = value.replace(/[^\d,]/g, '').replace(',', '.')
   return raw ? Number(raw) : 0
@@ -243,7 +231,10 @@ export function LaunchTable() {
   const [loaded, setLoaded] = useState(false)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
   const [search, setSearch] = useState('')
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [suppliersLoaded, setSuppliersLoaded] = useState(false)
   const tableScrollRef = useRef<HTMLDivElement>(null)
+  const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
     let active = true
@@ -259,6 +250,31 @@ export function LaunchTable() {
   }, [month])
 
   useEffect(() => {
+    let active = true
+    const refreshSuppliers = () => {
+      loadSuppliers().then((saved) => {
+        if (!active) return
+        setSuppliers(saved)
+        setSuppliersLoaded(true)
+      }).catch(() => {
+        if (active) setSuppliersLoaded(true)
+      })
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refreshSuppliers()
+    }
+
+    refreshSuppliers()
+    window.addEventListener('focus', refreshSuppliers)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshSuppliers)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!loaded) return
     setSaveState('saving')
     const timeout = window.setTimeout(() => {
@@ -267,14 +283,41 @@ export function LaunchTable() {
     return () => window.clearTimeout(timeout)
   }, [entries, loaded, month])
 
+  useEffect(() => {
+    if (!loaded || !suppliersLoaded) return
+    setEntries((current) => {
+      let changed = false
+      const next = current.map((entry) => {
+        const registered = supplierLookup.get(digits(entry.cnpj))
+        if (!registered || entry.supplier === registered) return entry
+        changed = true
+        return { ...entry, supplier: registered }
+      })
+      return changed ? next : current
+    })
+  }, [loaded, supplierLookup, suppliersLoaded])
+
   const updateEntry = useCallback((id: string, field: keyof Entry, value: string | boolean) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, [field]: value } : entry))
   }, [])
 
+  const updateCnpj = useCallback((id: string, value: string) => {
+    const cnpj = maskCnpj(value)
+    const normalized = digits(cnpj)
+    setEntries((current) => current.map((entry) => {
+      if (entry.id !== id) return entry
+      const previousRegistered = supplierLookup.get(digits(entry.cnpj))
+      const nextRegistered = supplierLookup.get(normalized)
+      const supplier = nextRegistered ?? (previousRegistered && entry.supplier === previousRegistered ? '' : entry.supplier)
+      return { ...entry, cnpj, supplier }
+    }))
+  }, [supplierLookup])
+
   const visibleEntries = useMemo(() => entries.filter((entry) => {
     const needle = search.trim().toLowerCase()
-    return !needle || [entry.nf, entry.orderNumber, entry.cnpj, entry.supplier, entry.notes].some((value) => value.toLowerCase().includes(needle))
-  }), [entries, search])
+    const supplierName = supplierLookup.get(digits(entry.cnpj)) ?? entry.supplier
+    return !needle || [entry.nf, entry.orderNumber, entry.cnpj, supplierName, entry.notes].some((value) => value.toLowerCase().includes(needle))
+  }), [entries, search, supplierLookup])
 
   const total = entries.reduce((sum, entry) => sum + parseCurrency(entry.value), 0)
   const finished = entries.filter((entry) => entry.checkbox).length
@@ -291,7 +334,8 @@ export function LaunchTable() {
       const nf = digits(entry.nf)
       const status = entry.orderNumber ? '●' : ''
       const est = ({ '201': 'SC', '202': 'SP', '205': 'GO', '206': 'RP' } as Record<string, string>)[entry.branch] ?? ''
-      return [formatDate(entry.date), nf, nf ? nf.padStart(9, '0') : '', entry.orderNumber, status, nf && entry.orderNumber ? 'OK' : '', entry.checkbox ? 'SIM' : 'NÃO', nf ? (entry.checkbox ? 'FEITO' : 'PEND') : '', entry.value, entry.branch, est, entry.cnpj, digits(entry.cnpj), entry.supplier, entry.issueDate, entry.dueDate, dayDifference(entry.issueDate, entry.dueDate), entry.notes]
+      const supplierName = supplierLookup.get(digits(entry.cnpj)) ?? entry.supplier
+      return [formatDate(entry.date), nf, nf ? nf.padStart(9, '0') : '', entry.orderNumber, status, nf && entry.orderNumber ? 'OK' : '', entry.checkbox ? 'SIM' : 'NÃO', nf ? (entry.checkbox ? 'FEITO' : 'PEND') : '', entry.value, entry.branch, est, entry.cnpj, digits(entry.cnpj), supplierName, entry.issueDate, entry.dueDate, dayDifference(entry.issueDate, entry.dueDate), entry.notes]
     })
     const csv = [headers, ...rows].map((row) => row.map((cell) => `"${String(cell ?? '').replaceAll('"', '""')}"`).join(';')).join('\n')
     const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
@@ -326,6 +370,11 @@ export function LaunchTable() {
           <div className="summary-card summary-card-count"><span>Lançamentos</span><strong>{entries.length}</strong><small>linhas neste mês</small></div>
           <div className="summary-card summary-card-pre"><span>Pré-notas concluídas</span><strong>{finished}<small className="summary-suffix"> / {entries.length}</small></strong><small>marcadas como feitas</small></div>
           <div className="summary-card total-card"><span>Valor lançado</span><strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total)}</strong><small>soma dos valores preenchidos</small></div>
+          <Link className="summary-card summary-card-link" href="/fornecedores">
+            <span className="summary-link-title"><Building2 size={13} aria-hidden="true" /> Fornecedores</span>
+            <strong className="summary-link-value">{suppliersLoaded ? supplierLookup.size : '—'}<ArrowUpRight size={14} aria-hidden="true" /></strong>
+            <small>razão social por CNPJ</small>
+          </Link>
           <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
           <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
         </div>
@@ -362,6 +411,7 @@ export function LaunchTable() {
                   const nf = digits(entry.nf)
                   const state = ({ '201': 'SC', '202': 'SP', '205': 'GO', '206': 'RP' } as Record<string, string>)[entry.branch] ?? ''
                   const pending = Boolean(nf) && !entry.checkbox
+                  const registeredSupplier = supplierLookup.get(digits(entry.cnpj))
                   return <tr key={entry.id}>
                     <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
                     <td><DateInput mode="short" year={Number(month.slice(0, 4))} label="Data do lançamento" value={entry.date} onChange={(value) => updateEntry(entry.id, 'date', value)} /></td>
@@ -375,9 +425,9 @@ export function LaunchTable() {
                     <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></td>
                     <td><select className="cell-select" aria-label="Filial" value={entry.branch} onChange={(event) => updateEntry(entry.id, 'branch', event.target.value)}><option value="">—</option>{branches.map((branch) => <option key={branch}>{branch}</option>)}</select></td>
                     <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
-                    <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateEntry(entry.id, 'cnpj', maskCnpj(event.target.value))} placeholder="00.000.000/0000-00" /></td>
+                    <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateCnpj(entry.id, event.target.value)} placeholder="00.000.000/0000-00" /></td>
                     <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
-                    <td><input className="cell-input" aria-label="Fornecedor" value={entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} placeholder="Fornecedor" /></td>
+                    <td><input className={`cell-input ${registeredSupplier ? 'supplier-linked' : ''}`} aria-label="Fornecedor" value={registeredSupplier ?? entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} readOnly={Boolean(registeredSupplier)} title={registeredSupplier ? 'Razão social preenchida pelo cadastro de fornecedores' : undefined} placeholder="Fornecedor" /></td>
                     <td><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
                     <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
