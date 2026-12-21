@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft, ChevronRight, Database, Download, Plus, RotateCcw, Save } from 'lucide-react'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 
@@ -72,12 +72,40 @@ async function saveMonth(month: string, entries: Entry[]) {
   })
 }
 
+const MONTH_ABBREVIATIONS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+const SHORT_DATE_PATTERN = /^\d{2}\/[A-Za-z]{3}$/
+const FULL_DATE_PATTERN = /^\d{2}\/\d{2}\/\d{2}$/
+
+function toIsoDate(year: number, month: number, day: number) {
+  if (year < 1900 || year > 2999 || month < 1 || month > 12 || day < 1 || day > 31) return ''
+  const date = new Date(year, month - 1, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return ''
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 function formatDate(value: string) {
   if (!value) return ''
-  const date = new Date(`${value}T12:00:00`)
-  const day = new Intl.DateTimeFormat('pt-BR', { day: '2-digit' }).format(date)
-  const month = new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(date).replace('.', '')
-  return `${day}/${month[0].toUpperCase()}${month.slice(1)}`
+  const [, month, day] = value.split('-')
+  const monthName = MONTH_ABBREVIATIONS[Number(month) - 1]
+  return monthName && day ? `${day}/${monthName}` : ''
+}
+
+function formatFullDate(value: string) {
+  if (!value) return ''
+  const [year, month, day] = value.split('-')
+  return `${day}/${month}/${year.slice(-2)}`
+}
+
+function maskShortDate(value: string) {
+  const raw = digits(value).slice(0, 4)
+  return raw.length <= 2 ? raw : `${raw.slice(0, 2)}/${raw.slice(2)}`
+}
+
+function maskFullDate(value: string) {
+  const raw = digits(value).slice(0, 8)
+  if (raw.length <= 2) return raw
+  if (raw.length <= 4) return `${raw.slice(0, 2)}/${raw.slice(2)}`
+  return `${raw.slice(0, 2)}/${raw.slice(2, 4)}/${raw.slice(4)}`
 }
 
 function digits(value: string) { return value.replace(/\D/g, '') }
@@ -103,30 +131,109 @@ function monthLabel(value: string) {
   return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
 }
 
-function clearDateOnKey(event: KeyboardEvent<HTMLInputElement>, clear: () => void) {
-  if (event.key === 'Backspace' || event.key === 'Delete') {
-    event.preventDefault()
-    clear()
-  }
+function formatDateValue(value: string, mode: 'short' | 'full') {
+  return mode === 'short' ? formatDate(value) : formatFullDate(value)
 }
 
-function openDatePicker(event: MouseEvent<HTMLInputElement>) {
-  const input = event.currentTarget
-  if (typeof input.showPicker !== 'function') return
-  try {
-    input.showPicker()
-  } catch {
-    // showPicker rejects if the picker is already opening from the native calendar button.
-  }
-}
+function DateInput({ value, label, mode, year, onChange }: { value: string; label: string; mode: 'short' | 'full'; year?: number; onChange: (value: string) => void }) {
+  const [draft, setDraft] = useState(() => formatDateValue(value, mode))
+  const [focused, setFocused] = useState(false)
+  const referenceYear = year ?? new Date().getFullYear()
 
-function DateField({ value, label, onChange }: { value: string; label: string; onChange: (value: string) => void }) {
-  const [year, month, day] = value ? value.split('-') : []
+  useEffect(() => {
+    if (!focused) setDraft(formatDateValue(value, mode))
+  }, [focused, mode, value])
+
+  function commit(iso: string) {
+    setDraft(formatDateValue(iso, mode))
+    onChange(iso)
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const raw = event.target.value
+    const completeDraft = mode === 'short' ? SHORT_DATE_PATTERN : FULL_DATE_PATTERN
+    if (completeDraft.test(draft) && raw.length > draft.length && raw.startsWith(draft)) return
+
+    const trimmed = raw.trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const iso = toIsoDate(Number(trimmed.slice(0, 4)), Number(trimmed.slice(5, 7)), Number(trimmed.slice(8, 10)))
+      if (iso) { commit(iso); return }
+    }
+
+    const rawDigits = digits(raw)
+    if (!rawDigits) {
+      setDraft('')
+      if (value) onChange('')
+      return
+    }
+
+    if (mode === 'short') {
+      if (rawDigits.length === 4) {
+        const iso = toIsoDate(referenceYear, Number(rawDigits.slice(2, 4)), Number(rawDigits.slice(0, 2)))
+        if (iso) { commit(iso); return }
+      }
+      if (rawDigits.length === 6) {
+        const yy = Number(rawDigits.slice(4, 6))
+        const iso = toIsoDate(yy >= 70 ? 1900 + yy : 2000 + yy, Number(rawDigits.slice(2, 4)), Number(rawDigits.slice(0, 2)))
+        if (iso) { commit(iso); return }
+      }
+      if (rawDigits.length === 8) {
+        const iso = toIsoDate(Number(rawDigits.slice(4, 8)), Number(rawDigits.slice(2, 4)), Number(rawDigits.slice(0, 2)))
+        if (iso) { commit(iso); return }
+      }
+      if (rawDigits.length > 4) return
+      setDraft(maskShortDate(rawDigits))
+      return
+    }
+
+    if (rawDigits.length === 6) {
+      const yy = Number(rawDigits.slice(4, 6))
+      const iso = toIsoDate(yy >= 70 ? 1900 + yy : 2000 + yy, Number(rawDigits.slice(2, 4)), Number(rawDigits.slice(0, 2)))
+      if (iso) { commit(iso); return }
+    }
+    if (rawDigits.length === 8) {
+      const iso = toIsoDate(Number(rawDigits.slice(4, 8)), Number(rawDigits.slice(2, 4)), Number(rawDigits.slice(0, 2)))
+      if (iso) { commit(iso); return }
+    }
+    if (rawDigits.length > 8) return
+    setDraft(maskFullDate(rawDigits))
+  }
+
+  function handleFocus(event: FocusEvent<HTMLInputElement>) {
+    setFocused(true)
+    event.currentTarget.select()
+  }
+
+  function handleBlur() {
+    setFocused(false)
+    setDraft(formatDateValue(value, mode))
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      event.currentTarget.blur()
+    }
+    if (event.key === 'Escape') {
+      setDraft(formatDateValue(value, mode))
+      event.currentTarget.blur()
+    }
+  }
+
   return (
-    <label className={`date-cell masked-date ${value ? '' : 'empty'}`}>
-      <span aria-hidden="true">{value ? `${day}/${month}/${year}` : '00/00/0000'}</span>
-      <input aria-label={label} type="date" value={value} onChange={(event) => onChange(event.target.value)} onClick={openDatePicker} onKeyDown={(event) => clearDateOnKey(event, () => onChange(''))} />
-    </label>
+    <input
+      className="cell-input date-input"
+      aria-label={label}
+      value={draft}
+      onChange={handleChange}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      placeholder={mode === 'short' ? 'dd/mm' : 'dd/mm/aa'}
+      inputMode="numeric"
+      autoComplete="off"
+      spellCheck={false}
+    />
   )
 }
 
@@ -257,7 +364,7 @@ export function LaunchTable() {
                   const pending = Boolean(nf) && !entry.checkbox
                   return <tr key={entry.id}>
                     <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
-                    <td><label className="date-cell"><span aria-hidden="true">{formatDate(entry.date) || '—'}</span><input aria-label="Data do lançamento" type="date" value={entry.date} onChange={(event) => updateEntry(entry.id, 'date', event.target.value)} onClick={openDatePicker} onKeyDown={(event) => clearDateOnKey(event, () => updateEntry(entry.id, 'date', ''))} /></label></td>
+                    <td><DateInput mode="short" year={Number(month.slice(0, 4))} label="Data do lançamento" value={entry.date} onChange={(value) => updateEntry(entry.id, 'date', value)} /></td>
                     <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value).slice(0, 9))} placeholder="Nº NF" /></td>
                     <td className="computed mono">{nf ? nf.padStart(9, '0') : <span className="muted">—</span>}</td>
                     <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value).slice(0, 5))} placeholder="00000" /></td>
@@ -271,8 +378,8 @@ export function LaunchTable() {
                     <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateEntry(entry.id, 'cnpj', maskCnpj(event.target.value))} placeholder="00.000.000/0000-00" /></td>
                     <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input" aria-label="Fornecedor" value={entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} placeholder="Fornecedor" /></td>
-                    <td><DateField label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
-                    <td><DateField label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
+                    <td><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
+                    <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
                     <td><button className="row-delete" aria-label="Remover linha" onClick={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}><RotateCcw size={14} /></button></td>
