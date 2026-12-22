@@ -21,6 +21,7 @@ import {
   type ChecklistItem,
   type VivoData,
 } from '@/lib/extras'
+import { initFileSync, notifyLocalChange } from '@/lib/file-sync'
 import { MONTHS_STORE, openDatabase, readAllRecords } from '@/lib/local-db'
 import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
 import { BackupPanel } from './backup-panel'
@@ -79,12 +80,13 @@ async function loadMonth(month: string): Promise<Entry[] | null> {
 
 async function saveMonth(month: string, entries: Entry[]) {
   const db = await openDatabase()
-  return new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(MONTHS_STORE, 'readwrite')
     transaction.objectStore(MONTHS_STORE).put({ month, entries, updatedAt: new Date().toISOString(), version: STORE_VERSION })
     transaction.oncomplete = () => resolve()
     transaction.onerror = () => reject(transaction.error)
   })
+  notifyLocalChange()
 }
 
 const MONTH_ABBREVIATIONS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
@@ -272,6 +274,10 @@ export function LaunchTable() {
   const skipChecklistSaveRef = useRef(true)
   const skipDismissedSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
+
+  useEffect(() => {
+    initFileSync().catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     let active = true

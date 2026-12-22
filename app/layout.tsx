@@ -1,13 +1,14 @@
-import { Analytics } from '@vercel/analytics/next'
 import { Barlow_Semi_Condensed } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
+import './globals.css'
 
 const narrow = Barlow_Semi_Condensed({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-narrow',
 })
-import './globals.css'
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
 export const metadata: Metadata = {
   title: 'Lançamentos TI | Controle mensal',
@@ -16,26 +17,26 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: '/icon-light-32x32.png',
+        url: `${basePath}/icon-light-32x32.png`,
         media: '(prefers-color-scheme: light)',
       },
       {
-        url: '/icon-dark-32x32.png',
+        url: `${basePath}/icon-dark-32x32.png`,
         media: '(prefers-color-scheme: dark)',
       },
       {
-        url: '/icon.svg',
+        url: `${basePath}/icon.svg`,
         type: 'image/svg+xml',
       },
     ],
-    apple: '/apple-icon.png',
+    apple: `${basePath}/apple-icon.png`,
   },
 }
 
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#eaf1f6' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f7f8' },
     { media: '(prefers-color-scheme: dark)', color: '#0c141d' },
   ],
 }
@@ -52,10 +53,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="font-sans antialiased">
-        {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
-      </body>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   )
 }

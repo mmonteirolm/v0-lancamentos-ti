@@ -1,4 +1,5 @@
 import { digits } from './cnpj'
+import { notifyLocalChange } from './file-sync'
 import { openDatabase, PANELS_STORE } from './local-db'
 
 export type VivoRow = {
@@ -124,6 +125,7 @@ function writePanel(id: string, data: unknown): Promise<void> {
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
     })
+    notifyLocalChange()
   })
 
   return writeQueue
@@ -138,6 +140,7 @@ function deletePanel(id: string): Promise<void> {
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
     })
+    notifyLocalChange()
   })
 
   return writeQueue
