@@ -7,13 +7,11 @@ import { CenteredPanel } from './centered-panel'
 export function ChecklistPanel({
   items,
   onChange,
-  onRemoveSupplier,
   supplierNames,
   onClose,
 }: {
   items: ChecklistItem[]
   onChange: (items: ChecklistItem[]) => void
-  onRemoveSupplier?: (supplier: string) => void
   supplierNames: string[]
   onClose: () => void
 }) {
@@ -24,8 +22,6 @@ export function ChecklistPanel({
   }
 
   function removeItem(id: string) {
-    const item = items.find((entry) => entry.id === id)
-    if (item) onRemoveSupplier?.(item.supplier)
     onChange(items.filter((entry) => entry.id !== id))
   }
 
@@ -34,7 +30,7 @@ export function ChecklistPanel({
   return (
     <CenteredPanel
       title="Checklist"
-      subtitle="Fornecedores cadastrados nos lançamentos de todos os meses. O status considera apenas o mês selecionado."
+      subtitle="Fornecedores cadastrados por você neste checklist. O status considera apenas o mês selecionado."
       size="wide"
       onClose={onClose}
     >

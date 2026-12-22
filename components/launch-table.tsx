@@ -9,12 +9,9 @@ import {
   evaluateChecklist,
   formatBrl,
   isVivoRowValid,
-  loadChecklistDismissed,
   loadChecklistItems,
   loadVivoData,
-  normalizeSupplierName,
   parseBrl,
-  saveChecklistDismissed,
   saveChecklistItems,
   saveVivoData,
   VIVO_ROW_COUNT,
@@ -22,7 +19,7 @@ import {
   type VivoData,
 } from '@/lib/extras'
 import { initFileSync, notifyLocalChange } from '@/lib/file-sync'
-import { MONTHS_STORE, openDatabase, readAllRecords } from '@/lib/local-db'
+  import { MONTHS_STORE, openDatabase } from '@/lib/local-db'
 import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
 import { BackupPanel } from './backup-panel'
 import { ChecklistPanel } from './checklist-panel'
@@ -261,9 +258,6 @@ export function LaunchTable() {
   const [vivoLoadedMonth, setVivoLoadedMonth] = useState<string | null>(null)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
   const [checklistLoaded, setChecklistLoaded] = useState(false)
-  const [dismissedSuppliers, setDismissedSuppliers] = useState<string[]>([])
-  const [dismissedLoaded, setDismissedLoaded] = useState(false)
-  const [historyEntries, setHistoryEntries] = useState<Entry[]>([])
   const [supplierEditingId, setSupplierEditingId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -272,7 +266,6 @@ export function LaunchTable() {
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const skipVivoSaveRef = useRef<string | null>(null)
   const skipChecklistSaveRef = useRef(true)
-  const skipDismissedSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
@@ -319,35 +312,6 @@ export function LaunchTable() {
 
   useEffect(() => {
     let active = true
-    const refreshHistory = () => {
-      readAllRecords<{ entries?: unknown }>(MONTHS_STORE).then((records) => {
-        if (!active) return
-        const saved: Entry[] = []
-        for (const record of records) {
-          if (!Array.isArray(record?.entries)) continue
-          for (const entry of record.entries) {
-            if (entry && typeof entry === 'object') saved.push(entry as Entry)
-          }
-        }
-        setHistoryEntries(saved)
-      }).catch(() => undefined)
-    }
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') refreshHistory()
-    }
-
-    refreshHistory()
-    window.addEventListener('focus', refreshHistory)
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => {
-      active = false
-      window.removeEventListener('focus', refreshHistory)
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
     setVivoLoadedMonth(null)
     const applyVivoData = (saved: VivoData | null) => {
       skipVivoSaveRef.current = month
@@ -388,21 +352,6 @@ export function LaunchTable() {
   }, [month, vivoData, vivoLoadedMonth])
 
   useEffect(() => {
-    let active = true
-    const applyDismissed = (saved: string[]) => {
-      skipDismissedSaveRef.current = true
-      setDismissedSuppliers(saved)
-      setDismissedLoaded(true)
-    }
-    loadChecklistDismissed().then((saved) => {
-      if (active) applyDismissed(saved)
-    }).catch(() => {
-      if (active) applyDismissed([])
-    })
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
     if (!checklistLoaded) return
     if (skipChecklistSaveRef.current) {
       skipChecklistSaveRef.current = false
@@ -411,22 +360,6 @@ export function LaunchTable() {
     const timeout = window.setTimeout(() => { saveChecklistItems(checklistItems).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
   }, [checklistItems, checklistLoaded])
-
-  useEffect(() => {
-    if (!dismissedLoaded) return
-    if (skipDismissedSaveRef.current) {
-      skipDismissedSaveRef.current = false
-      return
-    }
-    const timeout = window.setTimeout(() => { saveChecklistDismissed(dismissedSuppliers).catch(() => undefined) }, 250)
-    return () => window.clearTimeout(timeout)
-  }, [dismissedSuppliers, dismissedLoaded])
-
-  useEffect(() => {
-    if (!dismissedLoaded || checklistItems.length === 0) return
-    const present = new Set(checklistItems.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
-    setDismissedSuppliers((current) => current.some((name) => present.has(name)) ? current.filter((name) => !present.has(name)) : current)
-  }, [checklistItems, dismissedLoaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -489,44 +422,11 @@ export function LaunchTable() {
     .map((entry) => (supplierLookup.get(digits(entry.cnpj)) ?? entry.supplier).trim())
     .filter(Boolean), [entries, supplierLookup])
 
-  const allMonthSupplierNames = useMemo(() => {
-    const names = new Map<string, string>()
-    for (const entry of [...entries, ...historyEntries]) {
-      const cnpj = digits(String(entry.cnpj ?? ''))
-      const raw = supplierLookup.get(cnpj) ?? (typeof entry.supplier === 'string' ? entry.supplier : '')
-      const trimmed = raw.trim()
-      const key = normalizeSupplierName(trimmed)
-      if (key && !names.has(key)) names.set(key, trimmed)
-    }
-    return Array.from(names.values())
-  }, [entries, historyEntries, supplierLookup])
-
-  useEffect(() => {
-    if (!checklistLoaded || !dismissedLoaded || !suppliersLoaded || supplierEditingId) return
-    setChecklistItems((current) => {
-      const known = new Set(current.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
-      const dismissed = new Set(dismissedSuppliers)
-      const additions: ChecklistItem[] = []
-      for (const name of allMonthSupplierNames) {
-        const key = normalizeSupplierName(name)
-        if (!key || known.has(key) || dismissed.has(key)) continue
-        known.add(key)
-        additions.push({ id: crypto.randomUUID(), supplier: name })
-      }
-      return additions.length ? [...current, ...additions] : current
-    })
-  }, [allMonthSupplierNames, checklistLoaded, dismissedLoaded, dismissedSuppliers, supplierEditingId, suppliersLoaded])
-
-  const dismissSupplier = useCallback((supplier: string) => {
-    const key = normalizeSupplierName(supplier)
-    if (!key) return
-    setDismissedSuppliers((current) => current.includes(key) ? current : [...current, key])
-  }, [])
-
   const checklistEvaluation = useMemo(
     () => evaluateChecklist(checklistItems, tableSupplierNames),
     [checklistItems, tableSupplierNames],
   )
+
 
   const vivoReady = vivoLoadedMonth === month
   const vivoValidRows = vivoData.rows.filter(isVivoRowValid)
@@ -720,7 +620,6 @@ export function LaunchTable() {
         <ChecklistPanel
           items={checklistItems}
           onChange={setChecklistItems}
-          onRemoveSupplier={dismissSupplier}
           supplierNames={tableSupplierNames}
           onClose={closePanel}
         />
