@@ -28,6 +28,14 @@ export function VivoMovelPanel({
   const enteredTotal = data.rows.reduce((sum, row) => sum + parseBrl(row.value), 0)
   const noteTotal = parseBrl(data.noteValue)
   const missing = Math.max(noteTotal - enteredTotal, 0)
+  const exceeded = Math.max(enteredTotal - noteTotal, 0)
+
+  let runningTotal = 0
+  const rowOverNote = data.rows.map((row) => {
+    const value = parseBrl(row.value)
+    runningTotal += value
+    return noteTotal > 0 && value > 0 && runningTotal > noteTotal
+  })
 
   function updateRow(id: string, patch: Partial<VivoRow>) {
     onChange({ ...data, rows: data.rows.map((row) => row.id === id ? { ...row, ...patch } : row) })
@@ -36,7 +44,7 @@ export function VivoMovelPanel({
   return (
     <CenteredPanel
       title="VIVO MOVEL DADOS"
-      subtitle="Informe o valor da nota e distribua entre as 5 linhas do mês."
+      subtitle="Informe o valor da nota e distribua entre as 5 linhas do mês. A soma das linhas não pode passar o valor da nota."
       onClose={onClose}
     >
       <div className="vivo-note-field">
@@ -75,16 +83,19 @@ export function VivoMovelPanel({
           <tbody>
             {data.rows.map((row, index) => {
               const valid = isVivoRowValid(row)
+              const over = rowOverNote[index]
               const label = vivoRowLabel(index)
               return (
-                <tr key={row.id}>
+                <tr key={row.id} className={over ? 'row-over' : undefined}>
                   <td className="vivo-line-label">{label}</td>
                   <td>
                     <div className="currency-wrap">
                       <span className="currency-prefix" aria-hidden="true">R$</span>
                       <input
-                        className="cell-input currency-input panel-input"
+                        className={`cell-input currency-input panel-input ${over ? 'is-over' : ''}`}
                         aria-label={`Valor em reais da linha ${label}`}
+                        aria-invalid={over || undefined}
+                        title={over ? 'Este valor passa do valor da nota' : undefined}
                         inputMode="decimal"
                         value={row.value}
                         onChange={(event) => updateRow(row.id, { value: event.target.value })}
@@ -106,7 +117,9 @@ export function VivoMovelPanel({
                   </td>
                   <td>
                     <div className="panel-status-cell">
-                      <span className={`status-badge ${valid ? 'ok' : 'pend'}`}>{valid ? 'OK' : 'PEND'}</span>
+                      {over
+                        ? <span className="status-badge over" title="A soma das linhas passou do valor da nota">EXCEDE</span>
+                        : <span className={`status-badge ${valid ? 'ok' : 'pend'}`}>{valid ? 'OK' : 'PEND'}</span>}
                     </div>
                   </td>
                 </tr>
@@ -119,9 +132,11 @@ export function VivoMovelPanel({
       <div className="vivo-totals" aria-live="polite">
         <span className="vivo-totals-sum">Soma da coluna Valor <strong>{formatBrl(enteredTotal)}</strong></span>
         {noteTotal > 0
-          ? (missing > 0
-              ? <strong className="vivo-totals-missing">Faltam {formatBrl(missing)}</strong>
-              : <strong className="vivo-totals-complete">{enteredTotal > noteTotal ? 'Valor da nota atingido' : 'Valor da nota completo'}</strong>)
+          ? (exceeded > 0
+              ? <strong className="vivo-totals-over">Passou do valor da nota em {formatBrl(exceeded)}</strong>
+              : missing > 0
+                ? <strong className="vivo-totals-missing">Faltam {formatBrl(missing)}</strong>
+                : <strong className="vivo-totals-complete">Valor da nota completo</strong>)
           : <span className="vivo-totals-idle">Informe o Valor da Nota para acompanhar o restante</span>}
       </div>
 

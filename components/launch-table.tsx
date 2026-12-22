@@ -2,27 +2,32 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, HardDriveDownload, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
 import { digits, maskCnpj } from '@/lib/cnpj'
 import {
   createVivoData,
   evaluateChecklist,
   formatBrl,
   isVivoRowValid,
+  loadChecklistDismissed,
   loadChecklistItems,
   loadVivoData,
+  normalizeSupplierName,
   parseBrl,
+  saveChecklistDismissed,
   saveChecklistItems,
   saveVivoData,
   VIVO_ROW_COUNT,
   type ChecklistItem,
   type VivoData,
 } from '@/lib/extras'
-import { MONTHS_STORE, openDatabase } from '@/lib/local-db'
+import { MONTHS_STORE, openDatabase, readAllRecords } from '@/lib/local-db'
 import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
+import { BackupPanel } from './backup-panel'
 import { ChecklistPanel } from './checklist-panel'
 import { ConfirmRemoveDialog } from './confirm-remove-dialog'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
+import { ThemeToggle } from './theme-toggle'
 import { VivoMovelPanel } from './vivo-movel-panel'
 
 type Entry = {
@@ -254,12 +259,18 @@ export function LaunchTable() {
   const [vivoLoadedMonth, setVivoLoadedMonth] = useState<string | null>(null)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
   const [checklistLoaded, setChecklistLoaded] = useState(false)
+  const [dismissedSuppliers, setDismissedSuppliers] = useState<string[]>([])
+  const [dismissedLoaded, setDismissedLoaded] = useState(false)
+  const [historyEntries, setHistoryEntries] = useState<Entry[]>([])
+  const [supplierEditingId, setSupplierEditingId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | null>(null)
+  const [backupOpen, setBackupOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; lineNumber: number } | null>(null)
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const skipVivoSaveRef = useRef<string | null>(null)
   const skipChecklistSaveRef = useRef(true)
+  const skipDismissedSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
@@ -296,6 +307,35 @@ export function LaunchTable() {
     return () => {
       active = false
       window.removeEventListener('focus', refreshSuppliers)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const refreshHistory = () => {
+      readAllRecords<{ entries?: unknown }>(MONTHS_STORE).then((records) => {
+        if (!active) return
+        const saved: Entry[] = []
+        for (const record of records) {
+          if (!Array.isArray(record?.entries)) continue
+          for (const entry of record.entries) {
+            if (entry && typeof entry === 'object') saved.push(entry as Entry)
+          }
+        }
+        setHistoryEntries(saved)
+      }).catch(() => undefined)
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refreshHistory()
+    }
+
+    refreshHistory()
+    window.addEventListener('focus', refreshHistory)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshHistory)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])
@@ -342,6 +382,21 @@ export function LaunchTable() {
   }, [month, vivoData, vivoLoadedMonth])
 
   useEffect(() => {
+    let active = true
+    const applyDismissed = (saved: string[]) => {
+      skipDismissedSaveRef.current = true
+      setDismissedSuppliers(saved)
+      setDismissedLoaded(true)
+    }
+    loadChecklistDismissed().then((saved) => {
+      if (active) applyDismissed(saved)
+    }).catch(() => {
+      if (active) applyDismissed([])
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     if (!checklistLoaded) return
     if (skipChecklistSaveRef.current) {
       skipChecklistSaveRef.current = false
@@ -350,6 +405,22 @@ export function LaunchTable() {
     const timeout = window.setTimeout(() => { saveChecklistItems(checklistItems).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
   }, [checklistItems, checklistLoaded])
+
+  useEffect(() => {
+    if (!dismissedLoaded) return
+    if (skipDismissedSaveRef.current) {
+      skipDismissedSaveRef.current = false
+      return
+    }
+    const timeout = window.setTimeout(() => { saveChecklistDismissed(dismissedSuppliers).catch(() => undefined) }, 250)
+    return () => window.clearTimeout(timeout)
+  }, [dismissedSuppliers, dismissedLoaded])
+
+  useEffect(() => {
+    if (!dismissedLoaded || checklistItems.length === 0) return
+    const present = new Set(checklistItems.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
+    setDismissedSuppliers((current) => current.some((name) => present.has(name)) ? current.filter((name) => !present.has(name)) : current)
+  }, [checklistItems, dismissedLoaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -412,6 +483,40 @@ export function LaunchTable() {
     .map((entry) => (supplierLookup.get(digits(entry.cnpj)) ?? entry.supplier).trim())
     .filter(Boolean), [entries, supplierLookup])
 
+  const allMonthSupplierNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const entry of [...entries, ...historyEntries]) {
+      const cnpj = digits(String(entry.cnpj ?? ''))
+      const raw = supplierLookup.get(cnpj) ?? (typeof entry.supplier === 'string' ? entry.supplier : '')
+      const trimmed = raw.trim()
+      const key = normalizeSupplierName(trimmed)
+      if (key && !names.has(key)) names.set(key, trimmed)
+    }
+    return Array.from(names.values())
+  }, [entries, historyEntries, supplierLookup])
+
+  useEffect(() => {
+    if (!checklistLoaded || !dismissedLoaded || !suppliersLoaded || supplierEditingId) return
+    setChecklistItems((current) => {
+      const known = new Set(current.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
+      const dismissed = new Set(dismissedSuppliers)
+      const additions: ChecklistItem[] = []
+      for (const name of allMonthSupplierNames) {
+        const key = normalizeSupplierName(name)
+        if (!key || known.has(key) || dismissed.has(key)) continue
+        known.add(key)
+        additions.push({ id: crypto.randomUUID(), supplier: name })
+      }
+      return additions.length ? [...current, ...additions] : current
+    })
+  }, [allMonthSupplierNames, checklistLoaded, dismissedLoaded, dismissedSuppliers, supplierEditingId, suppliersLoaded])
+
+  const dismissSupplier = useCallback((supplier: string) => {
+    const key = normalizeSupplierName(supplier)
+    if (!key) return
+    setDismissedSuppliers((current) => current.includes(key) ? current : [...current, key])
+  }, [])
+
   const checklistEvaluation = useMemo(
     () => evaluateChecklist(checklistItems, tableSupplierNames),
     [checklistItems, tableSupplierNames],
@@ -431,15 +536,16 @@ export function LaunchTable() {
     } else if (checklistEvaluation.missing > 0) {
       checklistLabel = `${checklistEvaluation.missing} faltando`
       checklistLabelClass = 'missing'
-      checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} validados`
+      checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} lançados`
     } else {
       checklistLabel = 'Todas lançadas'
       checklistLabelClass = 'validated'
-      checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} validados`
+      checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} lançados`
     }
   }
 
   const closePanel = useCallback(() => setActivePanel(null), [])
+  const closeBackupPanel = useCallback(() => setBackupOpen(false), [])
   const closeDeleteDialog = useCallback(() => setPendingDelete(null), [])
 
   function confirmDelete() {
@@ -456,7 +562,7 @@ export function LaunchTable() {
   }
 
   function exportCsv() {
-    const headers = ['DATA', 'NF', 'NF+9', 'Nº PED', 'STATUS PEDIDO', 'PEDIDO', 'CONFERIDO', 'PRÉ-NOTA', 'VALOR', 'FILIAL', 'EST', 'CNPJ', 'S_CARACTER', 'FORNECEDOR', 'DT EMISSÃO', 'DT VENCIMENTO', 'DIAS', 'OBSERVAÇÃO']
+    const headers = ['DATA', 'NF', 'NF+9', 'Nº PED', 'STATUS PEDIDO', 'PEDIDO', 'CHECK', 'PRÉ-NOTA', 'VALOR', 'FILIAL', 'EST', 'CNPJ', 'S_CARACTER', 'FORNECEDOR', 'DT EMISSÃO', 'DT VENC', 'DIAS', 'OBSERVAÇÃO']
     const rows = entries.map((entry) => {
       const nf = digits(entry.nf)
       const status = entry.orderNumber ? '●' : ''
@@ -484,7 +590,11 @@ export function LaunchTable() {
               {saveState === 'saved' ? <Check size={15} /> : saveState === 'saving' ? <Save size={15} /> : <Database size={15} />}
               {saveState === 'saved' ? 'Salvo neste dispositivo' : saveState === 'saving' ? 'Salvando…' : 'Falha ao salvar'}
             </div>
+            <button type="button" className="button button-outline backup-button" onClick={() => setBackupOpen(true)} title="Backup dos dados" aria-label="Backup dos dados">
+              <HardDriveDownload size={16} aria-hidden="true" /> <span className="button-label">Backup</span>
+            </button>
             <button className="button button-outline export-button" onClick={exportCsv}><Download size={16} /> Exportar CSV</button>
+            <ThemeToggle />
             <div className="month-picker" aria-label="Selecionar mês">
               <button className="icon-button" aria-label="Mês anterior" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button>
               <span>{monthLabel(month)}</span>
@@ -558,7 +668,7 @@ export function LaunchTable() {
                 <col className="col-actions" />
               </colgroup>
               <thead><tr>
-                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CONFERIDO</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENCIMENTO</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
+                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CHECK</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENC</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
               <tbody>
                 {visibleEntries.map((entry, index) => {
                   const nf = digits(entry.nf)
@@ -580,7 +690,7 @@ export function LaunchTable() {
                     <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
                     <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateCnpj(entry.id, event.target.value)} placeholder="00.000.000/0000-00" /></td>
                     <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
-                    <td><input className={`cell-input ${registeredSupplier ? 'supplier-linked' : ''}`} aria-label="Fornecedor" value={registeredSupplier ?? entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} readOnly={Boolean(registeredSupplier)} title={registeredSupplier ? 'Razão social preenchida pelo cadastro de fornecedores' : undefined} placeholder="Fornecedor" /></td>
+                    <td><input className={`cell-input ${registeredSupplier ? 'supplier-linked' : ''}`} aria-label="Fornecedor" value={registeredSupplier ?? entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} onFocus={() => setSupplierEditingId(entry.id)} onBlur={() => setSupplierEditingId((current) => current === entry.id ? null : current)} readOnly={Boolean(registeredSupplier)} title={registeredSupplier ? 'Razão social preenchida pelo cadastro de fornecedores' : undefined} placeholder="Fornecedor" /></td>
                     <td><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
                     <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
@@ -601,8 +711,15 @@ export function LaunchTable() {
         <VivoMovelPanel data={vivoData} onChange={setVivoData} onClose={closePanel} />
       )}
       {activePanel === 'checklist' && (
-        <ChecklistPanel items={checklistItems} onChange={setChecklistItems} supplierNames={tableSupplierNames} onClose={closePanel} />
+        <ChecklistPanel
+          items={checklistItems}
+          onChange={setChecklistItems}
+          onRemoveSupplier={dismissSupplier}
+          supplierNames={tableSupplierNames}
+          onClose={closePanel}
+        />
       )}
+      {backupOpen && <BackupPanel onClose={closeBackupPanel} />}
       {pendingDelete && (
         <ConfirmRemoveDialog lineNumber={pendingDelete.lineNumber} onCancel={closeDeleteDialog} onConfirm={confirmDelete} />
       )}

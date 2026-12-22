@@ -36,6 +36,7 @@ type PanelRecord = {
 
 const VIVO_KEY_PREFIX = 'vivo-movel'
 const CHECKLIST_KEY = 'checklist'
+const CHECKLIST_DISMISSED_KEY = 'checklist-dismissed'
 let writeQueue: Promise<void> = Promise.resolve()
 
 const vivoRowId = (index: number) => `vivo-${String(index + 1).padStart(2, '0')}`
@@ -166,6 +167,15 @@ export async function loadChecklistItems(): Promise<ChecklistItem[]> {
 
 export function saveChecklistItems(items: ChecklistItem[]) {
   return writePanel(CHECKLIST_KEY, items.map(({ id, supplier }) => ({ id, supplier })))
+}
+
+export async function loadChecklistDismissed(): Promise<string[]> {
+  const data = await readPanel(CHECKLIST_DISMISSED_KEY)
+  return Array.isArray(data) ? data.filter((name): name is string => typeof name === 'string') : []
+}
+
+export function saveChecklistDismissed(names: string[]) {
+  return writePanel(CHECKLIST_DISMISSED_KEY, names)
 }
 
 export function parseBrl(value: string) {

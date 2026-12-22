@@ -6,6 +6,15 @@ export const PANELS_STORE = 'paineis'
 
 let databasePromise: Promise<IDBDatabase> | null = null
 
+export async function readAllRecords<T>(storeName: string): Promise<T[]> {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(storeName, 'readonly').objectStore(storeName).getAll()
+    request.onsuccess = () => resolve(request.result as T[])
+    request.onerror = () => reject(request.error)
+  })
+}
+
 export function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise
 

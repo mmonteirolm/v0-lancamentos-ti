@@ -12,6 +12,7 @@ import {
   type Supplier,
 } from '@/lib/suppliers'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
+import { ThemeToggle } from './theme-toggle'
 
 export function SupplierRegistry() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -95,6 +96,7 @@ export function SupplierRegistry() {
               {saveState === 'saved' ? <Check size={15} /> : saveState === 'saving' ? <Save size={15} /> : <Database size={15} />}
               {saveState === 'saved' ? 'Salvo neste dispositivo' : saveState === 'saving' ? 'Salvando…' : 'Falha ao salvar'}
             </div>
+            <ThemeToggle />
             <Link className="button button-outline" href="/"><ArrowLeft size={16} /> Voltar aos lançamentos</Link>
           </div>
         </div>

@@ -1,9 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Barlow_Semi_Condensed } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
-const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
+const narrow = Barlow_Semi_Condensed({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-narrow',
+})
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -32,10 +35,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
+    { media: '(prefers-color-scheme: light)', color: '#eaf1f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c141d' },
   ],
 }
+
+const themeInitScript = `(function(){try{var saved=localStorage.getItem('lancamentos-ti-theme');var dark=saved?saved==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(dark)document.documentElement.classList.add('dark');}catch(e){}})();`
 
 export default function RootLayout({
   children,
@@ -43,8 +48,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="pt-BR" className="bg-background">
-      <body className={`${geist.variable} ${geistMono.variable} antialiased`}>
+    <html lang="pt-BR" className={`${narrow.variable} bg-background`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="font-sans antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

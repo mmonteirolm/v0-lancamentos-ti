@@ -7,11 +7,13 @@ import { CenteredPanel } from './centered-panel'
 export function ChecklistPanel({
   items,
   onChange,
+  onRemoveSupplier,
   supplierNames,
   onClose,
 }: {
   items: ChecklistItem[]
   onChange: (items: ChecklistItem[]) => void
+  onRemoveSupplier?: (supplier: string) => void
   supplierNames: string[]
   onClose: () => void
 }) {
@@ -22,7 +24,9 @@ export function ChecklistPanel({
   }
 
   function removeItem(id: string) {
-    onChange(items.filter((item) => item.id !== id))
+    const item = items.find((entry) => entry.id === id)
+    if (item) onRemoveSupplier?.(item.supplier)
+    onChange(items.filter((entry) => entry.id !== id))
   }
 
   const plural = evaluation.missing === 1 ? 'fornecedor ainda não lançado' : 'fornecedores ainda não lançados'
@@ -30,7 +34,7 @@ export function ChecklistPanel({
   return (
     <CenteredPanel
       title="Checklist"
-      subtitle="Fornecedores que devem constar na coluna Fornecedor dos lançamentos do mês."
+      subtitle="Fornecedores cadastrados nos lançamentos de todos os meses. O status considera apenas o mês selecionado."
       size="wide"
       onClose={onClose}
     >
@@ -74,7 +78,7 @@ export function ChecklistPanel({
                   <td>
                     <div className="panel-status-cell">
                       {hasName
-                        ? <span className={`status-badge ${item.done ? 'ok' : 'pend'}`}>{item.done ? 'OK' : 'PEND'}</span>
+                        ? <span className={`status-badge ${item.done ? 'ok' : 'pend'}`}>{item.done ? 'Lançado' : 'Não Lançado'}</span>
                         : <span className="muted">—</span>}
                     </div>
                   </td>
