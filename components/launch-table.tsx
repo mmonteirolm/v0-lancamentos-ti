@@ -2,24 +2,26 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, Plus, RotateCcw, Save, Smartphone } from 'lucide-react'
+import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
 import { digits, maskCnpj } from '@/lib/cnpj'
 import {
-  createVivoRow,
+  createVivoData,
   evaluateChecklist,
   formatBrl,
   isVivoRowValid,
   loadChecklistItems,
-  loadVivoRows,
+  loadVivoData,
   parseBrl,
   saveChecklistItems,
-  saveVivoRows,
+  saveVivoData,
+  VIVO_ROW_COUNT,
   type ChecklistItem,
-  type VivoRow,
+  type VivoData,
 } from '@/lib/extras'
 import { MONTHS_STORE, openDatabase } from '@/lib/local-db'
 import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
 import { ChecklistPanel } from './checklist-panel'
+import { ConfirmRemoveDialog } from './confirm-remove-dialog'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 import { VivoMovelPanel } from './vivo-movel-panel'
 
@@ -248,13 +250,15 @@ export function LaunchTable() {
   const [search, setSearch] = useState('')
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [suppliersLoaded, setSuppliersLoaded] = useState(false)
-  const [vivoRows, setVivoRows] = useState<VivoRow[]>([])
+  const [vivoData, setVivoData] = useState<VivoData>(() => createVivoData())
+  const [vivoLoadedMonth, setVivoLoadedMonth] = useState<string | null>(null)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
-  const [panelsLoaded, setPanelsLoaded] = useState(false)
+  const [checklistLoaded, setChecklistLoaded] = useState(false)
   const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; lineNumber: number } | null>(null)
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
-  const skipVivoSaveRef = useRef(true)
+  const skipVivoSaveRef = useRef<string | null>(null)
   const skipChecklistSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
@@ -298,38 +302,54 @@ export function LaunchTable() {
 
   useEffect(() => {
     let active = true
-    Promise.all([loadVivoRows(), loadChecklistItems()]).then(([savedVivo, savedChecklist]) => {
-      if (!active) return
-      setVivoRows(savedVivo ?? [createVivoRow()])
-      setChecklistItems(savedChecklist)
-      setPanelsLoaded(true)
+    setVivoLoadedMonth(null)
+    const applyVivoData = (saved: VivoData | null) => {
+      skipVivoSaveRef.current = month
+      setVivoData(saved ?? createVivoData())
+      setVivoLoadedMonth(month)
+    }
+    loadVivoData(month).then((saved) => {
+      if (active) applyVivoData(saved)
     }).catch(() => {
-      if (!active) return
-      setVivoRows([createVivoRow()])
-      setPanelsLoaded(true)
+      if (active) applyVivoData(null)
+    })
+    return () => { active = false }
+  }, [month])
+
+  useEffect(() => {
+    let active = true
+    const applyChecklist = (saved: ChecklistItem[]) => {
+      skipChecklistSaveRef.current = true
+      setChecklistItems(saved)
+      setChecklistLoaded(true)
+    }
+    loadChecklistItems().then((saved) => {
+      if (active) applyChecklist(saved)
+    }).catch(() => {
+      if (active) applyChecklist([])
     })
     return () => { active = false }
   }, [])
 
   useEffect(() => {
-    if (!panelsLoaded) return
-    if (skipVivoSaveRef.current) {
-      skipVivoSaveRef.current = false
+    if (vivoLoadedMonth !== month) return
+    if (skipVivoSaveRef.current === month) {
+      skipVivoSaveRef.current = null
       return
     }
-    const timeout = window.setTimeout(() => { saveVivoRows(vivoRows).catch(() => undefined) }, 250)
+    const timeout = window.setTimeout(() => { saveVivoData(month, vivoData).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
-  }, [panelsLoaded, vivoRows])
+  }, [month, vivoData, vivoLoadedMonth])
 
   useEffect(() => {
-    if (!panelsLoaded) return
+    if (!checklistLoaded) return
     if (skipChecklistSaveRef.current) {
       skipChecklistSaveRef.current = false
       return
     }
     const timeout = window.setTimeout(() => { saveChecklistItems(checklistItems).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
-  }, [checklistItems, panelsLoaded])
+  }, [checklistItems, checklistLoaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -397,13 +417,14 @@ export function LaunchTable() {
     [checklistItems, tableSupplierNames],
   )
 
-  const vivoValidRows = vivoRows.filter(isVivoRowValid)
+  const vivoReady = vivoLoadedMonth === month
+  const vivoValidRows = vivoData.rows.filter(isVivoRowValid)
   const vivoValidTotal = vivoValidRows.reduce((sum, row) => sum + parseBrl(row.value), 0)
 
   let checklistLabel = 'Carregando…'
   let checklistLabelClass = 'idle'
   let checklistHint = 'situação do mês'
-  if (panelsLoaded) {
+  if (checklistLoaded) {
     if (checklistEvaluation.total === 0) {
       checklistLabel = 'Sem itens'
       checklistHint = 'cadastre fornecedores'
@@ -412,13 +433,21 @@ export function LaunchTable() {
       checklistLabelClass = 'missing'
       checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} validados`
     } else {
-      checklistLabel = 'Todos validados'
+      checklistLabel = 'Todas lançadas'
       checklistLabelClass = 'validated'
       checklistHint = `${checklistEvaluation.done} de ${checklistEvaluation.total} validados`
     }
   }
 
   const closePanel = useCallback(() => setActivePanel(null), [])
+  const closeDeleteDialog = useCallback(() => setPendingDelete(null), [])
+
+  function confirmDelete() {
+    if (pendingDelete) {
+      setEntries((current) => current.filter((item) => item.id !== pendingDelete.id))
+    }
+    setPendingDelete(null)
+  }
 
   function changeMonth(offset: number) {
     const [year, monthNumber] = month.split('-').map(Number)
@@ -481,10 +510,10 @@ export function LaunchTable() {
           >
             <span className="summary-link-title"><Smartphone size={13} aria-hidden="true" /> Vivo Movel</span>
             <strong className="summary-link-value">
-              {panelsLoaded ? formatBrl(vivoValidTotal) : '—'}
+              {vivoReady ? formatBrl(vivoValidTotal) : '—'}
               <ArrowUpRight size={14} aria-hidden="true" />
             </strong>
-            <small>{panelsLoaded ? `${vivoValidRows.length} de ${vivoRows.length} validados` : 'carregando…'}</small>
+            <small>{vivoReady ? `${vivoValidRows.length} de ${VIVO_ROW_COUNT} validados` : 'carregando…'}</small>
           </button>
           <button
             type="button"
@@ -556,7 +585,7 @@ export function LaunchTable() {
                     <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
-                    <td><button className="row-delete" aria-label="Remover linha" onClick={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}><RotateCcw size={14} /></button></td>
+                    <td><button type="button" className="row-delete" aria-label="Remover linha" title="Remover linha" onClick={() => setPendingDelete({ id: entry.id, lineNumber: entries.indexOf(entry) + 1 })}><Trash2 size={14} /></button></td>
                   </tr>
                 })}
                 {visibleEntries.length === 0 && <tr><td colSpan={20} className="empty-row">Nenhum lançamento encontrado. Ajuste a busca ou adicione uma linha.</td></tr>}
@@ -566,15 +595,16 @@ export function LaunchTable() {
           <TableHorizontalScrollbar scrollRef={tableScrollRef} controlsId="launch-table-scroll" label="Rolagem horizontal da tabela de lançamentos" />
           <div className="table-footer"><span>Exibindo {visibleEntries.length} de {entries.length} linhas</span><span>As alterações são salvas automaticamente</span></div>
         </div>
-
-        <footer className="page-footer"><span>LANÇAMENTOS TI <span className="footer-dot">·</span> DADOS LOCAIS</span><span>Para manter seus dados seguros, exporte uma cópia CSV regularmente.</span></footer>
       </section>
 
       {activePanel === 'vivo' && (
-        <VivoMovelPanel rows={vivoRows} onChange={setVivoRows} onClose={closePanel} />
+        <VivoMovelPanel data={vivoData} onChange={setVivoData} onClose={closePanel} />
       )}
       {activePanel === 'checklist' && (
         <ChecklistPanel items={checklistItems} onChange={setChecklistItems} supplierNames={tableSupplierNames} onClose={closePanel} />
+      )}
+      {pendingDelete && (
+        <ConfirmRemoveDialog lineNumber={pendingDelete.lineNumber} onCancel={closeDeleteDialog} onConfirm={confirmDelete} />
       )}
     </main>
   )

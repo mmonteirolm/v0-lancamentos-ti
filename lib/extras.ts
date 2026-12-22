@@ -7,6 +7,13 @@ export type VivoRow = {
   order: string
 }
 
+export type VivoData = {
+  noteValue: string
+  rows: VivoRow[]
+}
+
+export const VIVO_ROW_COUNT = 5
+
 export type ChecklistItem = {
   id: string
   supplier: string
@@ -27,30 +34,60 @@ type PanelRecord = {
   updatedAt?: string
 }
 
-const VIVO_KEY = 'vivo-movel'
+const VIVO_KEY_PREFIX = 'vivo-movel'
 const CHECKLIST_KEY = 'checklist'
 let writeQueue: Promise<void> = Promise.resolve()
 
-export function createVivoRow(): VivoRow {
-  return { id: crypto.randomUUID(), value: '', order: '' }
+const vivoRowId = (index: number) => `vivo-${String(index + 1).padStart(2, '0')}`
+
+export function createVivoRows(): VivoRow[] {
+  return Array.from({ length: VIVO_ROW_COUNT }, (_, index) => ({
+    id: vivoRowId(index),
+    value: '',
+    order: '',
+  }))
+}
+
+export function createVivoData(): VivoData {
+  return { noteValue: '', rows: createVivoRows() }
+}
+
+export function vivoRowLabel(index: number) {
+  return `VIVO ${String(index + 1).padStart(2, '0')}`
 }
 
 export function createChecklistItem(): ChecklistItem {
   return { id: crypto.randomUUID(), supplier: '' }
 }
 
-function sanitizeVivoRows(value: unknown): VivoRow[] {
-  if (!Array.isArray(value)) return []
+function sanitizeVivoData(value: unknown): VivoData {
+  const record = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+  const rawRows: unknown[] = Array.isArray(value) ? value : record && Array.isArray(record.rows) ? record.rows : []
+  const noteValue = record && typeof record.noteValue === 'string' ? record.noteValue : ''
 
-  return value.flatMap((item) => {
-    if (!item || typeof item !== 'object') return []
-    const record = item as Record<string, unknown>
-    return [{
-      id: typeof record.id === 'string' && record.id ? record.id : crypto.randomUUID(),
-      value: typeof record.value === 'string' ? record.value : '',
-      order: digits(typeof record.order === 'string' ? record.order : '').slice(0, 5),
-    }]
+  const rows = createVivoRows().map((base, index) => {
+    const saved = rawRows[index]
+    if (!saved || typeof saved !== 'object') return base
+    const savedRecord = saved as Record<string, unknown>
+    return {
+      ...base,
+      value: typeof savedRecord.value === 'string' ? savedRecord.value : '',
+      order: digits(typeof savedRecord.order === 'string' ? savedRecord.order : '').slice(0, 5),
+    }
   })
+
+  return { noteValue, rows }
+}
+
+function vivoPayload(data: VivoData) {
+  return {
+    noteValue: data.noteValue,
+    rows: createVivoRows().map((base, index) => ({
+      id: base.id,
+      value: data.rows[index]?.value ?? '',
+      order: digits(data.rows[index]?.order ?? '').slice(0, 5),
+    })),
+  }
 }
 
 function sanitizeChecklistItems(value: unknown): ChecklistItem[] {
@@ -91,13 +128,35 @@ function writePanel(id: string, data: unknown): Promise<void> {
   return writeQueue
 }
 
-export async function loadVivoRows(): Promise<VivoRow[] | null> {
-  const data = await readPanel(VIVO_KEY)
-  return data === undefined ? null : sanitizeVivoRows(data)
+function deletePanel(id: string): Promise<void> {
+  writeQueue = writeQueue.catch(() => undefined).then(async () => {
+    const db = await openDatabase()
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(PANELS_STORE, 'readwrite')
+      transaction.objectStore(PANELS_STORE).delete(id)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error)
+    })
+  })
+
+  return writeQueue
 }
 
-export function saveVivoRows(rows: VivoRow[]) {
-  return writePanel(VIVO_KEY, rows.map(({ id, value, order }) => ({ id, value, order })))
+export async function loadVivoData(month: string): Promise<VivoData | null> {
+  const data = await readPanel(`${VIVO_KEY_PREFIX}:${month}`)
+  if (data !== undefined) return sanitizeVivoData(data)
+
+  const legacy = await readPanel(VIVO_KEY_PREFIX)
+  if (legacy === undefined) return null
+
+  const migrated = sanitizeVivoData(legacy)
+  await writePanel(`${VIVO_KEY_PREFIX}:${month}`, vivoPayload(migrated))
+  await deletePanel(VIVO_KEY_PREFIX)
+  return migrated
+}
+
+export function saveVivoData(month: string, data: VivoData) {
+  return writePanel(`${VIVO_KEY_PREFIX}:${month}`, vivoPayload(data))
 }
 
 export async function loadChecklistItems(): Promise<ChecklistItem[]> {

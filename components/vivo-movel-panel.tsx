@@ -1,71 +1,103 @@
 'use client'
 
-import { Plus, Trash2 } from 'lucide-react'
+import { useId } from 'react'
 import { digits } from '@/lib/cnpj'
-import { createVivoRow, formatBrl, formatBrlInput, isVivoRowValid, parseBrl, type VivoRow } from '@/lib/extras'
+import {
+  formatBrl,
+  formatBrlInput,
+  isVivoRowValid,
+  parseBrl,
+  vivoRowLabel,
+  VIVO_ROW_COUNT,
+  type VivoData,
+  type VivoRow,
+} from '@/lib/extras'
 import { CenteredPanel } from './centered-panel'
 
 export function VivoMovelPanel({
-  rows,
+  data,
   onChange,
   onClose,
 }: {
-  rows: VivoRow[]
-  onChange: (rows: VivoRow[]) => void
+  data: VivoData
+  onChange: (data: VivoData) => void
   onClose: () => void
 }) {
-  const validRows = rows.filter(isVivoRowValid)
-  const validTotal = validRows.reduce((sum, row) => sum + parseBrl(row.value), 0)
+  const noteInputId = useId()
+  const validRows = data.rows.filter(isVivoRowValid)
+  const enteredTotal = data.rows.reduce((sum, row) => sum + parseBrl(row.value), 0)
+  const noteTotal = parseBrl(data.noteValue)
+  const missing = Math.max(noteTotal - enteredTotal, 0)
 
   function updateRow(id: string, patch: Partial<VivoRow>) {
-    onChange(rows.map((row) => row.id === id ? { ...row, ...patch } : row))
-  }
-
-  function removeRow(id: string) {
-    onChange(rows.filter((row) => row.id !== id))
+    onChange({ ...data, rows: data.rows.map((row) => row.id === id ? { ...row, ...patch } : row) })
   }
 
   return (
     <CenteredPanel
       title="VIVO MOVEL DADOS"
-      subtitle="Informe valor e pedido para validar cada linha."
+      subtitle="Informe o valor da nota e distribua entre as 5 linhas do mês."
       onClose={onClose}
     >
+      <div className="vivo-note-field">
+        <label htmlFor={noteInputId}>Valor da Nota</label>
+        <div className="currency-wrap vivo-note-input">
+          <span className="currency-prefix" aria-hidden="true">R$</span>
+          <input
+            id={noteInputId}
+            className="cell-input currency-input"
+            inputMode="decimal"
+            value={data.noteValue}
+            onChange={(event) => onChange({ ...data, noteValue: event.target.value })}
+            onBlur={() => onChange({ ...data, noteValue: formatBrlInput(data.noteValue) })}
+            placeholder="0,00"
+            maxLength={14}
+          />
+        </div>
+      </div>
+
       <div className="panel-table-frame">
         <table className="panel-table vivo-table">
           <colgroup>
+            <col className="col-vivo-line" />
             <col className="col-vivo-valor" />
             <col className="col-vivo-pedido" />
             <col />
           </colgroup>
           <thead>
             <tr>
+              <th>LINHA</th>
               <th>VALOR</th>
               <th>PEDIDO</th>
               <th className="center">STATUS</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {data.rows.map((row, index) => {
               const valid = isVivoRowValid(row)
+              const label = vivoRowLabel(index)
               return (
                 <tr key={row.id}>
+                  <td className="vivo-line-label">{label}</td>
                   <td>
-                    <input
-                      className="cell-input currency-input panel-input"
-                      aria-label="Valor em reais"
-                      inputMode="decimal"
-                      value={row.value}
-                      onChange={(event) => updateRow(row.id, { value: event.target.value })}
-                      onBlur={() => updateRow(row.id, { value: formatBrlInput(row.value) })}
-                      placeholder="0,00"
-                      maxLength={14}
-                    />
+                    <div className="currency-wrap">
+                      <span className="currency-prefix" aria-hidden="true">R$</span>
+                      <input
+                        className="cell-input currency-input panel-input"
+                        aria-label={`Valor em reais da linha ${label}`}
+                        inputMode="decimal"
+                        value={row.value}
+                        onChange={(event) => updateRow(row.id, { value: event.target.value })}
+                        onBlur={() => updateRow(row.id, { value: formatBrlInput(row.value) })}
+                        placeholder="0,00"
+                        maxLength={14}
+                      />
+                    </div>
                   </td>
                   <td>
                     <input
                       className="cell-input date-input panel-input"
-                      aria-label="Número do pedido"
+                      aria-label={`Número do pedido da linha ${label}`}
                       inputMode="numeric"
                       value={row.order}
                       onChange={(event) => updateRow(row.id, { order: digits(event.target.value).slice(0, 5) })}
@@ -75,37 +107,27 @@ export function VivoMovelPanel({
                   <td>
                     <div className="panel-status-cell">
                       <span className={`status-badge ${valid ? 'ok' : 'pend'}`}>{valid ? 'OK' : 'PEND'}</span>
-                      <button
-                        type="button"
-                        className="row-delete panel-delete"
-                        aria-label="Remover linha"
-                        title="Remover linha"
-                        onClick={() => removeRow(row.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </div>
                   </td>
                 </tr>
               )
             })}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={3} className="empty-row">Nenhuma linha. Use “Adicionar linha”.</td>
-              </tr>
-            )}
           </tbody>
         </table>
       </div>
 
+      <div className="vivo-totals" aria-live="polite">
+        <span className="vivo-totals-sum">Soma da coluna Valor <strong>{formatBrl(enteredTotal)}</strong></span>
+        {noteTotal > 0
+          ? (missing > 0
+              ? <strong className="vivo-totals-missing">Faltam {formatBrl(missing)}</strong>
+              : <strong className="vivo-totals-complete">{enteredTotal > noteTotal ? 'Valor da nota atingido' : 'Valor da nota completo'}</strong>)
+          : <span className="vivo-totals-idle">Informe o Valor da Nota para acompanhar o restante</span>}
+      </div>
+
       <div className="panel-footer">
-        <button type="button" className="button button-outline" onClick={() => onChange([...rows, createVivoRow()])}>
-          <Plus size={15} /> Adicionar linha
-        </button>
-        <span className="panel-hint">
-          {validRows.length} de {rows.length} validados
-          {validTotal > 0 ? ` · ${formatBrl(validTotal)}` : ''}
-        </span>
+        <span className="panel-hint">{validRows.length} de {VIVO_ROW_COUNT} linhas validadas</span>
+        <span className="panel-hint">Salvamento automático por mês</span>
       </div>
     </CenteredPanel>
   )

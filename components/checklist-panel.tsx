@@ -50,7 +50,7 @@ export function ChecklistPanel({
             {evaluation.rows.map((item) => {
               const hasName = item.supplier.trim().length > 0
               return (
-                <tr key={item.id}>
+                <tr key={item.id} className={hasName ? (item.done ? 'row-ok' : 'row-pend') : undefined}>
                   <td className="supplier-name-cell panel-supplier-cell">
                     <input
                       className="cell-input supplier-name-input panel-input"

@@ -9,12 +9,14 @@ export function CenteredPanel({
   title,
   subtitle,
   size = 'compact',
+  initialFocusSelector,
   onClose,
   children,
 }: {
   title: string
   subtitle?: string
-  size?: 'compact' | 'wide'
+  size?: 'compact' | 'wide' | 'confirm'
+  initialFocusSelector?: string
   onClose: () => void
   children: ReactNode
 }) {
@@ -26,7 +28,8 @@ export function CenteredPanel({
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    closeRef.current?.focus({ preventScroll: true })
+    const initialFocus = initialFocusSelector ? panelRef.current?.querySelector<HTMLElement>(initialFocusSelector) : null
+    ;(initialFocus ?? closeRef.current)?.focus({ preventScroll: true })
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -55,7 +58,7 @@ export function CenteredPanel({
       document.body.style.overflow = previousOverflow
       if (previousFocus && document.contains(previousFocus)) previousFocus.focus()
     }
-  }, [onClose])
+  }, [initialFocusSelector, onClose])
 
   return (
     <div className="panel-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
