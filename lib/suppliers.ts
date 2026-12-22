@@ -1,4 +1,5 @@
 import { digits } from './cnpj'
+import { notifyLocalChange } from './file-sync'
 import { openDatabase, SUPPLIERS_STORE } from './local-db'
 
 export type Supplier = {
@@ -58,6 +59,7 @@ export function saveSuppliers(suppliers: Supplier[]): Promise<void> {
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
     })
+    notifyLocalChange()
   })
 
   return writeQueue

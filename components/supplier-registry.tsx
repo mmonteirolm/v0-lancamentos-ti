@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Check, Database, Plus, Save, Trash2 } from 'lucide-react'
 import { digits, maskCnpj } from '@/lib/cnpj'
+import { initFileSync } from '@/lib/file-sync'
 import {
   buildSupplierLookup,
   findDuplicateCnpjs,
@@ -23,6 +24,10 @@ export function SupplierRegistry() {
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const saveRequestRef = useRef(0)
   const skipInitialSaveRef = useRef(true)
+
+  useEffect(() => {
+    initFileSync().catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     let active = true
