@@ -1,0 +1,105 @@
+'use client'
+
+import { Plus, Trash2 } from 'lucide-react'
+import { createChecklistItem, evaluateChecklist, type ChecklistItem } from '@/lib/extras'
+import { CenteredPanel } from './centered-panel'
+
+export function ChecklistPanel({
+  items,
+  onChange,
+  supplierNames,
+  onClose,
+}: {
+  items: ChecklistItem[]
+  onChange: (items: ChecklistItem[]) => void
+  supplierNames: string[]
+  onClose: () => void
+}) {
+  const evaluation = evaluateChecklist(items, supplierNames)
+
+  function updateItem(id: string, supplier: string) {
+    onChange(items.map((item) => item.id === id ? { ...item, supplier } : item))
+  }
+
+  function removeItem(id: string) {
+    onChange(items.filter((item) => item.id !== id))
+  }
+
+  const plural = evaluation.missing === 1 ? 'fornecedor ainda não lançado' : 'fornecedores ainda não lançados'
+
+  return (
+    <CenteredPanel
+      title="Checklist"
+      subtitle="Fornecedores que devem constar na coluna Fornecedor dos lançamentos do mês."
+      size="wide"
+      onClose={onClose}
+    >
+      <div className="panel-table-frame">
+        <table className="panel-table checklist-table">
+          <colgroup>
+            <col />
+            <col className="col-checklist-status" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>FORNECEDOR</th>
+              <th className="center">STATUS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {evaluation.rows.map((item) => {
+              const hasName = item.supplier.trim().length > 0
+              return (
+                <tr key={item.id}>
+                  <td className="supplier-name-cell panel-supplier-cell">
+                    <input
+                      className="cell-input supplier-name-input panel-input"
+                      aria-label="Fornecedor"
+                      value={item.supplier}
+                      onChange={(event) => updateItem(item.id, event.target.value)}
+                      placeholder="Nome do fornecedor"
+                      maxLength={140}
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      className="row-delete supplier-delete panel-delete"
+                      aria-label={`Remover ${item.supplier.trim() || 'fornecedor'}`}
+                      title="Remover fornecedor"
+                      onClick={() => removeItem(item.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
+                  <td>
+                    <div className="panel-status-cell">
+                      {hasName
+                        ? <span className={`status-badge ${item.done ? 'ok' : 'pend'}`}>{item.done ? 'OK' : 'PEND'}</span>
+                        : <span className="muted">—</span>}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={2} className="empty-row">Nenhum fornecedor no checklist. Use “Adicionar fornecedor”.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="panel-footer">
+        <button type="button" className="button button-outline" onClick={() => onChange([...items, createChecklistItem()])}>
+          <Plus size={15} /> Adicionar fornecedor
+        </button>
+        {evaluation.total === 0
+          ? <span className="panel-hint">Cadastre fornecedores para acompanhar o mês.</span>
+          : evaluation.missing > 0
+            ? <span className="panel-hint panel-hint-missing">{evaluation.missing} {plural}</span>
+            : <span className="panel-hint panel-hint-done">Todos os fornecedores foram lançados neste mês.</span>}
+      </div>
+    </CenteredPanel>
+  )
+}

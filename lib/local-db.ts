@@ -1,7 +1,8 @@
 export const DB_NAME = 'lancamentos-ti-local'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
 export const MONTHS_STORE = 'meses'
 export const SUPPLIERS_STORE = 'fornecedores'
+export const PANELS_STORE = 'paineis'
 
 let databasePromise: Promise<IDBDatabase> | null = null
 
@@ -18,6 +19,9 @@ export function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(SUPPLIERS_STORE)) {
         db.createObjectStore(SUPPLIERS_STORE, { keyPath: 'id' })
+      }
+      if (!db.objectStoreNames.contains(PANELS_STORE)) {
+        db.createObjectStore(PANELS_STORE, { keyPath: 'id' })
       }
     }
 
