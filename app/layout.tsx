@@ -1,11 +1,12 @@
-import { Barlow_Semi_Condensed } from 'next/font/google'
+import { Inter } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
-const narrow = Barlow_Semi_Condensed({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-narrow',
+  variable: '--font-inter',
+  display: 'swap',
 })
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f7f8' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f4f7' },
     { media: '(prefers-color-scheme: dark)', color: '#0c141d' },
   ],
 }
@@ -49,7 +50,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="pt-BR" className={`${narrow.variable} bg-background`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} bg-background`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
