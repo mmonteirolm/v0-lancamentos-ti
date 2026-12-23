@@ -209,14 +209,11 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
 .summary-checklist-status .idle { font-size: 11px; font-weight: 600; color: var(--text-faint); }
 .summary-checklist-status .missing { color: var(--danger); }
 .summary-checklist-status .validated { color: var(--success); }
-.search-box { flex: 0 1 320px; min-width: 200px; max-width: 320px; }
+.search-box { margin-left: auto; flex: 0 1 260px; min-width: 170px; max-width: 280px; align-self: center; }
 .search-box input { height: 34px; width: 100%; border: 1px solid transparent; background: var(--search-bg); border-radius: 7px; padding: 0 11px; outline: 0; font-size: 12px; color: var(--foreground); }
 .search-box input:focus, .cell-input:focus, .cell-select:focus { border-color: var(--focus); box-shadow: 0 0 0 2px var(--focus-ring); outline: none; }
 .search-box input::placeholder { color: var(--text-muted); }
-.table-toolbar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.table-toolbar .search-box { margin-left: 0; }
-.toolbar-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-.table-toolbar .toolbar-actions { margin-left: auto; }
+.toolbar-actions { display: flex; gap: 6px; flex: 0 0 auto; align-self: center; }
 .toolbar-actions .button { height: 34px; padding: 0 10px; }
 .table-frame { flex: 1 1 0; width: 100%; min-height: 360px; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: var(--shadow-card); }
 .table-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
@@ -237,7 +234,7 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
   .table-scroll { scrollbar-color: var(--scroll-thumb) var(--surface-sunken); }
   .table-hscroll { display: none; }
 }
-table { width: 100%; min-width: 1560px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+table { width: 100%; min-width: 1644px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 col.col-index { width: 36px; }
 col.col-date { width: calc(7ch + 14px); }
 col.col-nf, col.col-nf9 { width: calc(9ch + 8px); }
@@ -250,7 +247,7 @@ col.col-filial { width: calc(6ch + 14px); }
 col.col-est { width: 45px; }
 col.col-cnpj { width: calc(16ch + 12px); }
 col.col-scaracter { width: calc(12ch + 14px); }
-col.col-fornecedor { width: calc(23ch + 14px); }
+col.col-fornecedor { width: calc(34ch + 14px); }
 col.col-emissao, col.col-vencimento { width: calc(9ch + 14px); }
 col.col-dias { width: calc(3ch + 14px); }
 col.col-observacao { width: auto; }
@@ -404,7 +401,7 @@ col.col-supplier-cnpj { width: 220px; }
 @media (max-width: 900px) {
   .page-shell { width: 100%; padding: 14px 18px 12px; }
   .summary-card { flex: 1 1 150px; width: auto; }
-  .table-toolbar .search-box { flex: 1 1 240px; max-width: none; }
+  .search-box { margin-left: 0; flex: 1 1 240px; max-width: none; }
   .table-frame { min-height: 320px; }
 }
 @media (max-width: 600px) {
@@ -425,9 +422,8 @@ col.col-supplier-cnpj { width: 220px; }
   .summary-card-suppliers { grid-column: 1 / -1; }
   .summary-card-button { width: auto; }
   .summary-card-vivo, .summary-card-checklist { width: auto; }
-  .table-toolbar { flex-wrap: wrap; }
-  .table-toolbar .search-box { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
-  .table-toolbar .toolbar-actions { width: 100%; margin-left: 0; }
+  .search-box { grid-column: 1 / -1; margin-left: 0; flex: none; width: 100%; min-width: 0; max-width: none; align-self: stretch; }
+  .toolbar-actions { grid-column: 1 / -1; width: 100%; align-self: stretch; }
   .toolbar-actions .button { flex: 1; }
   .button { padding: 0 10px; }
   .backup-button { width: 36px; padding: 0; }
