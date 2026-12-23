@@ -176,7 +176,7 @@ button { cursor: pointer; }
 .theme-toggle { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: inline-grid; place-items: center; transition: background .15s, border-color .15s, color .15s; flex: 0 0 auto; }
 .theme-toggle:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--primary); }
 .theme-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.page-shell { max-width: none; margin: 0 auto; padding: 12px 8px 10px; min-height: 100vh; display: flex; flex-direction: column; }
+.page-shell { max-width: none; margin: 0 auto; padding: 12px 16px 10px; min-height: 100vh; display: flex; flex-direction: column; }
 .page-heading { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
 h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02em; margin: 0; color: var(--primary); font-weight: 700; white-space: nowrap; }
 .header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
@@ -184,7 +184,7 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
 .month-picker span { min-width: 122px; text-align: center; font-size: 12px; font-weight: 700; }
 .icon-button { border: 0; background: transparent; color: var(--text-muted); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; }
 .icon-button:hover { background: var(--surface-hover); color: var(--text-strong); }
-.summary-row { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.summary-row { flex: 0 0 auto; display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .summary-card { flex: 0 0 auto; min-height: 62px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; box-shadow: var(--shadow-card); }
 .summary-card-count { width: 132px; }
 .summary-card-pre { width: 160px; }
@@ -234,28 +234,30 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
   .table-scroll { scrollbar-color: var(--scroll-thumb) var(--surface-sunken); }
   .table-hscroll { display: none; }
 }
-table { width: calc(143ch + 486px); min-width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+table { width: 100%; min-width: 1538px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 col.col-index { width: 36px; }
 col.col-date { width: calc(7ch + 14px); }
-col.col-nf, col.col-nf9 { width: calc(9ch + 14px); }
+col.col-nf, col.col-nf9 { width: calc(9ch + 8px); }
 col.col-nped { width: calc(5ch + 14px); }
 col.col-status, col.col-pedido { width: calc(6ch + 14px); }
 col.col-conferido { width: calc(5ch + 14px); }
 col.col-prenota { width: calc(7ch + 14px); }
-col.col-valor { width: calc(12ch + 14px); }
+col.col-valor { width: calc(11ch + 20px); }
 col.col-filial { width: calc(6ch + 14px); }
 col.col-est { width: 45px; }
-col.col-cnpj { width: calc(16ch + 14px); }
-col.col-scaracter { width: calc(14ch + 14px); }
+col.col-cnpj { width: calc(16ch + 12px); }
+col.col-scaracter { width: calc(12ch + 14px); }
 col.col-fornecedor { width: calc(20ch + 14px); }
 col.col-emissao, col.col-vencimento { width: calc(9ch + 14px); }
 col.col-dias { width: calc(3ch + 14px); }
-col.col-observacao { width: 140px; }
+col.col-observacao { width: auto; }
 col.col-actions { width: 41px; }
 thead { position: sticky; top: 0; z-index: 2; }
 thead .row-number { font-weight: 700; }
 th { background: var(--thead-bg); color: var(--thead-text); height: 40px; padding: 0 4px; text-align: left; font-size: 10px; letter-spacing: .04em; font-weight: 700; border-bottom: 1px solid var(--thead-border); white-space: nowrap; }
 td { height: 47px; border-bottom: 1px solid var(--row-border); padding: 0 4px; white-space: nowrap; color: var(--text); }
+td.cell-tight { padding-left: 2px; padding-right: 2px; }
+td.cell-tight .cell-input { padding-left: 1px; padding-right: 1px; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody td.row-number { background: var(--row-number-bg); }
 tbody tr:nth-child(even) td { background: var(--row-zebra); }
