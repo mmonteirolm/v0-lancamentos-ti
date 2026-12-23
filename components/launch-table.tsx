@@ -574,7 +574,7 @@ export function LaunchTable() {
                 <col className="col-actions" />
               </colgroup>
               <thead><tr>
-                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CHECK</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENC</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
+                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th className="center">STATUS</th><th className="center">PEDIDO</th><th className="center">CHECK</th><th className="center">PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th className="center">EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th className="center">DT EMISSÃO</th><th className="center">DT VENC</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
               <tbody>
                 {visibleEntries.map((entry, index) => {
                   const nf = digits(entry.nf)
@@ -590,15 +590,15 @@ export function LaunchTable() {
                     <td className="center"><span className={`dot-status ${entry.orderNumber ? 'active' : ''}`} title={entry.orderNumber ? 'Pedido preenchido' : 'Aguardando pedido'} /></td>
                     <td className="center"><span className={`order-status ${nf && entry.orderNumber ? 'complete' : ''}`}>{nf && entry.orderNumber ? 'OK' : '—'}</span></td>
                     <td className="center"><input className="status-checkbox" aria-label="Marcar pré-nota como feita" type="checkbox" checked={entry.checkbox} onChange={(event) => updateEntry(entry.id, 'checkbox', event.target.checked)} /></td>
-                    <td><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
-                    <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></td>
+                    <td className="center"><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
+                    <td><div className="currency-wrap"><span className="currency-prefix" aria-hidden="true">R$</span><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></div></td>
                     <td><select className="cell-select" aria-label="Filial" value={entry.branch} onChange={(event) => updateEntry(entry.id, 'branch', event.target.value)}><option value="">—</option>{branches.map((branch) => <option key={branch}>{branch}</option>)}</select></td>
-                    <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
+                    <td className="center"><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
                     <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateCnpj(entry.id, event.target.value)} placeholder="00.000.000/0000-00" /></td>
                     <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
                     <td><input className={`cell-input ${registeredSupplier ? 'supplier-linked' : ''}`} aria-label="Fornecedor" value={registeredSupplier ?? entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} onFocus={() => setSupplierEditingId(entry.id)} onBlur={() => setSupplierEditingId((current) => current === entry.id ? null : current)} readOnly={Boolean(registeredSupplier)} title={registeredSupplier ? 'Razão social preenchida pelo cadastro de fornecedores' : undefined} placeholder="Fornecedor" /></td>
-                    <td><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
-                    <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
+                    <td className="center"><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
+                    <td className="center"><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
                     <td><button type="button" className="row-delete" aria-label="Remover linha" title="Remover linha" onClick={() => setPendingDelete({ id: entry.id, lineNumber: entries.indexOf(entry) + 1 })}><Trash2 size={14} /></button></td>
