@@ -544,6 +544,9 @@ export function LaunchTable() {
             </strong>
             <small>{checklistHint}</small>
           </button>
+        </div>
+
+        <div className="table-toolbar">
           <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
           <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
         </div>
