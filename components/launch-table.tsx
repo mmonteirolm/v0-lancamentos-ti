@@ -9,12 +9,9 @@ import {
   evaluateChecklist,
   formatBrl,
   isVivoRowValid,
-  loadChecklistDismissed,
   loadChecklistItems,
   loadVivoData,
-  normalizeSupplierName,
   parseBrl,
-  saveChecklistDismissed,
   saveChecklistItems,
   saveVivoData,
   VIVO_ROW_COUNT,
@@ -22,7 +19,7 @@ import {
   type VivoData,
 } from '@/lib/extras'
 import { initFileSync, notifyLocalChange } from '@/lib/file-sync'
-import { MONTHS_STORE, openDatabase, readAllRecords } from '@/lib/local-db'
+  import { MONTHS_STORE, openDatabase } from '@/lib/local-db'
 import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/suppliers'
 import { BackupPanel } from './backup-panel'
 import { ChecklistPanel } from './checklist-panel'
@@ -261,9 +258,6 @@ export function LaunchTable() {
   const [vivoLoadedMonth, setVivoLoadedMonth] = useState<string | null>(null)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
   const [checklistLoaded, setChecklistLoaded] = useState(false)
-  const [dismissedSuppliers, setDismissedSuppliers] = useState<string[]>([])
-  const [dismissedLoaded, setDismissedLoaded] = useState(false)
-  const [historyEntries, setHistoryEntries] = useState<Entry[]>([])
   const [supplierEditingId, setSupplierEditingId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -272,7 +266,6 @@ export function LaunchTable() {
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const skipVivoSaveRef = useRef<string | null>(null)
   const skipChecklistSaveRef = useRef(true)
-  const skipDismissedSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
@@ -319,35 +312,6 @@ export function LaunchTable() {
 
   useEffect(() => {
     let active = true
-    const refreshHistory = () => {
-      readAllRecords<{ entries?: unknown }>(MONTHS_STORE).then((records) => {
-        if (!active) return
-        const saved: Entry[] = []
-        for (const record of records) {
-          if (!Array.isArray(record?.entries)) continue
-          for (const entry of record.entries) {
-            if (entry && typeof entry === 'object') saved.push(entry as Entry)
-          }
-        }
-        setHistoryEntries(saved)
-      }).catch(() => undefined)
-    }
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') refreshHistory()
-    }
-
-    refreshHistory()
-    window.addEventListener('focus', refreshHistory)
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => {
-      active = false
-      window.removeEventListener('focus', refreshHistory)
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
     setVivoLoadedMonth(null)
     const applyVivoData = (saved: VivoData | null) => {
       skipVivoSaveRef.current = month
@@ -388,21 +352,6 @@ export function LaunchTable() {
   }, [month, vivoData, vivoLoadedMonth])
 
   useEffect(() => {
-    let active = true
-    const applyDismissed = (saved: string[]) => {
-      skipDismissedSaveRef.current = true
-      setDismissedSuppliers(saved)
-      setDismissedLoaded(true)
-    }
-    loadChecklistDismissed().then((saved) => {
-      if (active) applyDismissed(saved)
-    }).catch(() => {
-      if (active) applyDismissed([])
-    })
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
     if (!checklistLoaded) return
     if (skipChecklistSaveRef.current) {
       skipChecklistSaveRef.current = false
@@ -411,22 +360,6 @@ export function LaunchTable() {
     const timeout = window.setTimeout(() => { saveChecklistItems(checklistItems).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
   }, [checklistItems, checklistLoaded])
-
-  useEffect(() => {
-    if (!dismissedLoaded) return
-    if (skipDismissedSaveRef.current) {
-      skipDismissedSaveRef.current = false
-      return
-    }
-    const timeout = window.setTimeout(() => { saveChecklistDismissed(dismissedSuppliers).catch(() => undefined) }, 250)
-    return () => window.clearTimeout(timeout)
-  }, [dismissedSuppliers, dismissedLoaded])
-
-  useEffect(() => {
-    if (!dismissedLoaded || checklistItems.length === 0) return
-    const present = new Set(checklistItems.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
-    setDismissedSuppliers((current) => current.some((name) => present.has(name)) ? current.filter((name) => !present.has(name)) : current)
-  }, [checklistItems, dismissedLoaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -489,44 +422,11 @@ export function LaunchTable() {
     .map((entry) => (supplierLookup.get(digits(entry.cnpj)) ?? entry.supplier).trim())
     .filter(Boolean), [entries, supplierLookup])
 
-  const allMonthSupplierNames = useMemo(() => {
-    const names = new Map<string, string>()
-    for (const entry of [...entries, ...historyEntries]) {
-      const cnpj = digits(String(entry.cnpj ?? ''))
-      const raw = supplierLookup.get(cnpj) ?? (typeof entry.supplier === 'string' ? entry.supplier : '')
-      const trimmed = raw.trim()
-      const key = normalizeSupplierName(trimmed)
-      if (key && !names.has(key)) names.set(key, trimmed)
-    }
-    return Array.from(names.values())
-  }, [entries, historyEntries, supplierLookup])
-
-  useEffect(() => {
-    if (!checklistLoaded || !dismissedLoaded || !suppliersLoaded || supplierEditingId) return
-    setChecklistItems((current) => {
-      const known = new Set(current.map((item) => normalizeSupplierName(item.supplier)).filter(Boolean))
-      const dismissed = new Set(dismissedSuppliers)
-      const additions: ChecklistItem[] = []
-      for (const name of allMonthSupplierNames) {
-        const key = normalizeSupplierName(name)
-        if (!key || known.has(key) || dismissed.has(key)) continue
-        known.add(key)
-        additions.push({ id: crypto.randomUUID(), supplier: name })
-      }
-      return additions.length ? [...current, ...additions] : current
-    })
-  }, [allMonthSupplierNames, checklistLoaded, dismissedLoaded, dismissedSuppliers, supplierEditingId, suppliersLoaded])
-
-  const dismissSupplier = useCallback((supplier: string) => {
-    const key = normalizeSupplierName(supplier)
-    if (!key) return
-    setDismissedSuppliers((current) => current.includes(key) ? current : [...current, key])
-  }, [])
-
   const checklistEvaluation = useMemo(
     () => evaluateChecklist(checklistItems, tableSupplierNames),
     [checklistItems, tableSupplierNames],
   )
+
 
   const vivoReady = vivoLoadedMonth === month
   const vivoValidRows = vivoData.rows.filter(isVivoRowValid)
@@ -674,7 +574,7 @@ export function LaunchTable() {
                 <col className="col-actions" />
               </colgroup>
               <thead><tr>
-                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th>STATUS</th><th>PEDIDO</th><th>CHECK</th><th>PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th>EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th>DT EMISSÃO</th><th>DT VENC</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
+                <th className="row-number">#</th><th>DATA</th><th>NF</th><th>NF+9</th><th>Nº PED</th><th className="center">STATUS</th><th className="center">PEDIDO</th><th className="center">CHECK</th><th className="center">PRÉ-NOTA</th><th>VALOR</th><th>FILIAL</th><th className="center">EST</th><th>CNPJ</th><th>S_CARACTER</th><th>FORNECEDOR</th><th className="center">DT EMISSÃO</th><th className="center">DT VENC</th><th>DIAS</th><th>OBSERVAÇÃO</th><th aria-label="Ações" /></tr></thead>
               <tbody>
                 {visibleEntries.map((entry, index) => {
                   const nf = digits(entry.nf)
@@ -684,21 +584,21 @@ export function LaunchTable() {
                   return <tr key={entry.id}>
                     <td className="row-number">{String(entries.indexOf(entry) + 1).padStart(2, '0')}</td>
                     <td><DateInput mode="short" year={Number(month.slice(0, 4))} label="Data do lançamento" value={entry.date} onChange={(value) => updateEntry(entry.id, 'date', value)} /></td>
-                    <td><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value).slice(0, 9))} placeholder="Nº NF" /></td>
+                    <td className="cell-tight"><input className="cell-input" aria-label="NF" inputMode="numeric" value={entry.nf} onChange={(event) => updateEntry(entry.id, 'nf', digits(event.target.value).slice(0, 9))} placeholder="Nº NF" /></td>
                     <td className="computed mono">{nf ? nf.padStart(9, '0') : <span className="muted">—</span>}</td>
                     <td><input className="cell-input" aria-label="Número do pedido" inputMode="numeric" value={entry.orderNumber} onChange={(event) => updateEntry(entry.id, 'orderNumber', digits(event.target.value).slice(0, 5))} placeholder="00000" /></td>
                     <td className="center"><span className={`dot-status ${entry.orderNumber ? 'active' : ''}`} title={entry.orderNumber ? 'Pedido preenchido' : 'Aguardando pedido'} /></td>
                     <td className="center"><span className={`order-status ${nf && entry.orderNumber ? 'complete' : ''}`}>{nf && entry.orderNumber ? 'OK' : '—'}</span></td>
                     <td className="center"><input className="status-checkbox" aria-label="Marcar pré-nota como feita" type="checkbox" checked={entry.checkbox} onChange={(event) => updateEntry(entry.id, 'checkbox', event.target.checked)} /></td>
-                    <td><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
-                    <td><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></td>
+                    <td className="center"><span className={`pre-note ${pending ? 'pending' : entry.checkbox && nf ? 'done' : ''}`}>{pending ? 'PEND' : entry.checkbox && nf ? 'FEITO' : '—'}</span></td>
+                    <td className="cell-tight"><div className="currency-wrap"><span className="currency-prefix" aria-hidden="true">R$</span><input className="cell-input currency-input" aria-label="Valor em reais" inputMode="decimal" value={entry.value} onChange={(event) => updateEntry(entry.id, 'value', event.target.value)} onBlur={() => updateEntry(entry.id, 'value', formatCurrencyInput(entry.value))} placeholder="0,00" maxLength={9} /></div></td>
                     <td><select className="cell-select" aria-label="Filial" value={entry.branch} onChange={(event) => updateEntry(entry.id, 'branch', event.target.value)}><option value="">—</option>{branches.map((branch) => <option key={branch}>{branch}</option>)}</select></td>
-                    <td><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
-                    <td><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateCnpj(entry.id, event.target.value)} placeholder="00.000.000/0000-00" /></td>
-                    <td className="computed mono">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
+                    <td className="center"><span className={`state-pill ${state.toLowerCase()}`}>{state || '—'}</span></td>
+                    <td className="cell-tight"><input className="cell-input cnpj-input" aria-label="CNPJ" inputMode="numeric" value={entry.cnpj} onChange={(event) => updateCnpj(entry.id, event.target.value)} placeholder="00.000.000/0000-00" /></td>
+                    <td className="computed mono cell-tight">{digits(entry.cnpj) || <span className="muted">—</span>}</td>
                     <td><input className={`cell-input ${registeredSupplier ? 'supplier-linked' : ''}`} aria-label="Fornecedor" value={registeredSupplier ?? entry.supplier} onChange={(event) => updateEntry(entry.id, 'supplier', event.target.value)} onFocus={() => setSupplierEditingId(entry.id)} onBlur={() => setSupplierEditingId((current) => current === entry.id ? null : current)} readOnly={Boolean(registeredSupplier)} title={registeredSupplier ? 'Razão social preenchida pelo cadastro de fornecedores' : undefined} placeholder="Fornecedor" /></td>
-                    <td><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
-                    <td><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
+                    <td className="center"><DateInput mode="full" label="Data de emissão" value={entry.issueDate} onChange={(value) => updateEntry(entry.id, 'issueDate', value)} /></td>
+                    <td className="center"><DateInput mode="full" label="Data de vencimento" value={entry.dueDate} onChange={(value) => updateEntry(entry.id, 'dueDate', value)} /></td>
                     <td className="computed center">{dayDifference(entry.issueDate, entry.dueDate) || <span className="muted">—</span>}</td>
                     <td><input className="cell-input notes-input" aria-label="Observação" value={entry.notes} onChange={(event) => updateEntry(entry.id, 'notes', event.target.value)} placeholder="Adicionar observação" /></td>
                     <td><button type="button" className="row-delete" aria-label="Remover linha" title="Remover linha" onClick={() => setPendingDelete({ id: entry.id, lineNumber: entries.indexOf(entry) + 1 })}><Trash2 size={14} /></button></td>
@@ -720,7 +620,6 @@ export function LaunchTable() {
         <ChecklistPanel
           items={checklistItems}
           onChange={setChecklistItems}
-          onRemoveSupplier={dismissSupplier}
           supplierNames={tableSupplierNames}
           onClose={closePanel}
         />
