@@ -10,6 +10,7 @@ export function CenteredPanel({
   subtitle,
   size = 'compact',
   initialFocusSelector,
+  headerAction,
   onClose,
   children,
 }: {
@@ -17,6 +18,7 @@ export function CenteredPanel({
   subtitle?: string
   size?: 'compact' | 'wide' | 'confirm' | 'full'
   initialFocusSelector?: string
+  headerAction?: ReactNode
   onClose: () => void
   children: ReactNode
 }) {
@@ -74,9 +76,12 @@ export function CenteredPanel({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button ref={closeRef} type="button" className="panel-close" aria-label="Fechar painel" title="Fechar" onClick={onClose}>
-            <X size={17} />
-          </button>
+          <div className="panel-header-actions">
+            {headerAction}
+            <button ref={closeRef} type="button" className="panel-close" aria-label="Fechar painel" title="Fechar" onClick={onClose}>
+              <X size={17} />
+            </button>
+          </div>
         </header>
         <div className="panel-body">{children}</div>
       </section>

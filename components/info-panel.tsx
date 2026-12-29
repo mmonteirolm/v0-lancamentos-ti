@@ -1,7 +1,7 @@
 'use client'
 
 import { useId } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
 import { createInfoRow, type InfoData, type InfoRow, type InfoTableKey } from '@/lib/extras'
 import { CenteredPanel } from './centered-panel'
 
@@ -37,6 +37,7 @@ function CodeTable({
   fields,
   rows,
   className,
+  locked,
   onChange,
 }: {
   title: string
@@ -44,6 +45,7 @@ function CodeTable({
   fields: InfoField[]
   rows: InfoRow[]
   className: string
+  locked: boolean
   onChange: (rows: InfoRow[]) => void
 }) {
   const titleId = useId()
@@ -59,13 +61,15 @@ function CodeTable({
           <h3 id={titleId}>{title}</h3>
           <p>{hint}</p>
         </div>
-        <button
-          type="button"
-          className="button button-outline info-add"
-          onClick={() => onChange([...rows, createInfoRow()])}
-        >
-          <Plus size={14} aria-hidden="true" /> Adicionar
-        </button>
+        {!locked && (
+          <button
+            type="button"
+            className="button button-outline info-add"
+            onClick={() => onChange([...rows, createInfoRow()])}
+          >
+            <Plus size={14} aria-hidden="true" /> Adicionar
+          </button>
+        )}
       </header>
 
       <div className="info-table-scroll">
@@ -96,26 +100,29 @@ function CodeTable({
                       maxLength={field.key === 'code' ? 48 : 160}
                       autoComplete="off"
                       spellCheck={false}
+                      readOnly={locked}
                     />
                   </td>
                 ))}
                 <td className="info-row-action">
-                  <button
-                    type="button"
-                    className="row-delete info-delete"
-                    aria-label={`Remover linha ${index + 1} de ${title}`}
-                    title="Remover linha"
-                    onClick={() => onChange(rows.filter((item) => item.id !== row.id))}
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {!locked && (
+                    <button
+                      type="button"
+                      className="row-delete info-delete"
+                      aria-label={`Remover linha ${index + 1} de ${title}`}
+                      title="Remover linha"
+                      onClick={() => onChange(rows.filter((item) => item.id !== row.id))}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
                 <td colSpan={fields.length + 1} className="empty-row info-empty">
-                  Nenhum código cadastrado. Use “Adicionar”.
+                  {locked ? 'Nenhum código cadastrado. Desbloqueie para adicionar.' : 'Nenhum código cadastrado. Use “Adicionar”.'}
                 </td>
               </tr>
             )}
@@ -170,10 +177,14 @@ function CapexGuide() {
 
 export function InfoPanel({
   data,
+  locked,
+  onToggleLock,
   onChange,
   onClose,
 }: {
   data: InfoData
+  locked: boolean
+  onToggleLock: () => void
   onChange: (data: InfoData) => void
   onClose: () => void
 }) {
@@ -187,6 +198,18 @@ export function InfoPanel({
       subtitle="Códigos do sistema, remessas Selbetti, natureza, serviços e guia de CAPEX. As tabelas editáveis são salvas automaticamente."
       size="full"
       onClose={onClose}
+      headerAction={
+        <button
+          type="button"
+          className={`panel-lock ${locked ? 'locked' : ''}`}
+          aria-pressed={locked}
+          aria-label={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+          title={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+          onClick={onToggleLock}
+        >
+          {locked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
+        </button>
+      }
     >
       <div className="info-grid">
         <CodeTable
@@ -195,6 +218,7 @@ export function InfoPanel({
           hint="Cadastro de códigos e produtos"
           fields={PRODUCT_FIELDS}
           rows={data.produtos}
+          locked={locked}
           onChange={(rows) => updateTable('produtos', rows)}
         />
         <CodeTable
@@ -203,6 +227,7 @@ export function InfoPanel({
           hint="Códigos de natureza"
           fields={GENERAL_FIELDS}
           rows={data.gerais}
+          locked={locked}
           onChange={(rows) => updateTable('gerais', rows)}
         />
         <CodeTable
@@ -211,6 +236,7 @@ export function InfoPanel({
           hint="Cadastro de serviços"
           fields={SERVICE_FIELDS}
           rows={data.servicos}
+          locked={locked}
           onChange={(rows) => updateTable('servicos', rows)}
         />
         <CapexGuide />
@@ -220,6 +246,7 @@ export function InfoPanel({
           hint="Códigos de remessas da Selbetti"
           fields={REMITTANCE_FIELDS}
           rows={data.remessas}
+          locked={locked}
           onChange={(rows) => updateTable('remessas', rows)}
         />
       </div>

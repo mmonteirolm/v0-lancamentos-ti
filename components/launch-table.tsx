@@ -265,6 +265,7 @@ export function LaunchTable() {
   const [checklistLoaded, setChecklistLoaded] = useState(false)
   const [infoData, setInfoData] = useState<InfoData>(() => createInfoData())
   const [infoLoaded, setInfoLoaded] = useState(false)
+  const [infoLocked, setInfoLocked] = useState(false)
   const [supplierEditingId, setSupplierEditingId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | 'info' | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -671,7 +672,13 @@ export function LaunchTable() {
         />
       )}
       {activePanel === 'info' && (
-        <InfoPanel data={infoData} onChange={setInfoData} onClose={closePanel} />
+        <InfoPanel
+          data={infoData}
+          locked={infoLocked}
+          onToggleLock={() => setInfoLocked((current) => !current)}
+          onChange={setInfoData}
+          onClose={closePanel}
+        />
       )}
       {backupOpen && <BackupPanel onClose={closeBackupPanel} />}
       {pendingDelete && (
