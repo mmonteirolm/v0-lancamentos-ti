@@ -1,9 +1,24 @@
 'use client'
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Lock, LockOpen, X } from 'lucide-react'
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export function PanelLockButton({ locked, onToggle }: { locked: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`panel-lock ${locked ? 'locked' : ''}`}
+      aria-pressed={locked}
+      aria-label={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+      title={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+      onClick={onToggle}
+    >
+      {locked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
+    </button>
+  )
+}
 
 export function CenteredPanel({
   title,

@@ -403,13 +403,14 @@ col.col-supplier-cnpj { width: 220px; }
 .info-table-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid var(--surface-sunken); }
 .info-table-scroll::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 .info-table { min-width: 0; }
-.info-table th { height: 32px; padding: 0 10px; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; background: var(--thead-bg); color: var(--thead-text); }
+.info-table th { height: 32px; padding: 0 10px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; background: var(--thead-bg); color: var(--thead-text); }
 .info-table td { height: 42px; padding: 0 5px; }
 .info-table .info-input { height: 30px; padding: 0 7px; border-color: var(--border); background: var(--surface-soft); }
 .info-table .info-input:hover { border-color: var(--border-strong); background: var(--input-bg); }
 .info-table .info-input:focus { border-color: var(--focus); background: var(--input-bg); box-shadow: 0 0 0 2px var(--focus-ring); }
 .info-table .info-input[readonly], .info-table .info-input[readonly]:hover, .info-table .info-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
-.info-code-input { font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.info-code-input { font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.checklist-table .panel-input[readonly], .checklist-table .panel-input[readonly]:hover, .checklist-table .panel-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
 .info-col-code { width: 110px; }
 .info-products .info-col-code, .info-remessas .info-col-code { width: 140px; }
 .info-col-action { width: 40px; }

@@ -1,9 +1,9 @@
 'use client'
 
 import { useId } from 'react'
-import { Lock, LockOpen, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { createInfoRow, type InfoData, type InfoRow, type InfoTableKey } from '@/lib/extras'
-import { CenteredPanel } from './centered-panel'
+import { CenteredPanel, PanelLockButton } from './centered-panel'
 
 type InfoField = {
   key: 'code' | 'label'
@@ -13,22 +13,22 @@ type InfoField = {
 
 const PRODUCT_FIELDS: InfoField[] = [
   { key: 'code', heading: 'Código', placeholder: 'Código' },
-  { key: 'label', heading: 'Produto', placeholder: 'Produto' },
+  { key: 'label', heading: 'Código', placeholder: 'Código' },
 ]
 
 const GENERAL_FIELDS: InfoField[] = [
-  { key: 'label', heading: 'Descrição', placeholder: 'Descrição' },
+  { key: 'label', heading: 'Código', placeholder: 'Código' },
   { key: 'code', heading: 'Código', placeholder: 'Código' },
 ]
 
 const SERVICE_FIELDS: InfoField[] = [
-  { key: 'label', heading: 'Serviços', placeholder: 'Serviço' },
+  { key: 'label', heading: 'Código', placeholder: 'Código' },
   { key: 'code', heading: 'Código', placeholder: 'Código' },
 ]
 
 const REMITTANCE_FIELDS: InfoField[] = [
   { key: 'code', heading: 'Código', placeholder: 'Código' },
-  { key: 'label', heading: 'Produto', placeholder: 'Produto' },
+  { key: 'label', heading: 'Código', placeholder: 'Código' },
 ]
 
 function CodeTable({
@@ -198,18 +198,7 @@ export function InfoPanel({
       subtitle="Códigos do sistema, remessas Selbetti, natureza, serviços e guia de CAPEX. As tabelas editáveis são salvas automaticamente."
       size="full"
       onClose={onClose}
-      headerAction={
-        <button
-          type="button"
-          className={`panel-lock ${locked ? 'locked' : ''}`}
-          aria-pressed={locked}
-          aria-label={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
-          title={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
-          onClick={onToggleLock}
-        >
-          {locked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
-        </button>
-      }
+      headerAction={<PanelLockButton locked={locked} onToggle={onToggleLock} />}
     >
       <div className="info-grid">
         <CodeTable
