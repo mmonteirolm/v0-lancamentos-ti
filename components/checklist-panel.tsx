@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { createChecklistItem, evaluateChecklist, type ChecklistItem } from '@/lib/extras'
 import { CenteredPanel, PanelLockButton } from './centered-panel'
@@ -20,6 +21,15 @@ export function ChecklistPanel({
   onClose: () => void
 }) {
   const evaluation = evaluateChecklist(items, supplierNames)
+  const frameRef = useRef<HTMLDivElement>(null)
+
+  function addItem() {
+    onChange([...items, createChecklistItem()])
+    requestAnimationFrame(() => {
+      const frame = frameRef.current
+      if (frame) frame.scrollTop = frame.scrollHeight
+    })
+  }
 
   function updateItem(id: string, supplier: string) {
     onChange(items.map((item) => item.id === id ? { ...item, supplier } : item))
@@ -39,7 +49,7 @@ export function ChecklistPanel({
       onClose={onClose}
       headerAction={<PanelLockButton locked={locked} onToggle={onToggleLock} />}
     >
-      <div className="panel-table-frame">
+      <div ref={frameRef} className="panel-table-frame checklist-table-frame">
         <table className="panel-table checklist-table">
           <colgroup>
             <col />
@@ -102,7 +112,7 @@ export function ChecklistPanel({
 
       <div className="panel-footer">
         {!locked && (
-          <button type="button" className="button button-outline" onClick={() => onChange([...items, createChecklistItem()])}>
+          <button type="button" className="button button-outline" onClick={addItem}>
             <Plus size={15} /> Adicionar fornecedor
           </button>
         )}
