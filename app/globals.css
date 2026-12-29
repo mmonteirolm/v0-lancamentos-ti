@@ -416,8 +416,7 @@ col.col-supplier-cnpj { width: 220px; }
 .info-table .info-input[readonly], .info-table .info-input[readonly]:hover, .info-table .info-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
 .info-code-input { font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
 .checklist-table .panel-input[readonly], .checklist-table .panel-input[readonly]:hover, .checklist-table .panel-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
-.info-col-code { width: 110px; }
-.info-products .info-col-code, .info-remessas .info-col-code { width: 140px; }
+.info-col-code { width: 150px; }
 .info-col-action { width: 40px; }
 .info-table td.info-row-action { padding: 0; text-align: center; }
 .info-delete { margin: 0 auto; }
