@@ -20,6 +20,16 @@ export type ChecklistItem = {
   supplier: string
 }
 
+export type InfoTableKey = 'produtos' | 'gerais' | 'servicos' | 'remessas'
+
+export type InfoRow = {
+  id: string
+  code: string
+  label: string
+}
+
+export type InfoData = Record<InfoTableKey, InfoRow[]>
+
 export type EvaluatedChecklistItem = ChecklistItem & { done: boolean }
 
 export type ChecklistEvaluation = {
@@ -37,6 +47,8 @@ type PanelRecord = {
 
 const VIVO_KEY_PREFIX = 'vivo-movel'
 const CHECKLIST_KEY = 'checklist'
+const INFO_KEY = 'info-tables'
+const INFO_TABLE_KEYS: InfoTableKey[] = ['produtos', 'gerais', 'servicos', 'remessas']
 let writeQueue: Promise<void> = Promise.resolve()
 
 const vivoRowId = (index: number) => `vivo-${String(index + 1).padStart(2, '0')}`
@@ -59,6 +71,36 @@ export function vivoRowLabel(index: number) {
 
 export function createChecklistItem(): ChecklistItem {
   return { id: crypto.randomUUID(), supplier: '' }
+}
+
+export function createInfoRow(): InfoRow {
+  return { id: crypto.randomUUID(), code: '', label: '' }
+}
+
+export function createInfoData(): InfoData {
+  return { produtos: [], gerais: [], servicos: [], remessas: [] }
+}
+
+function sanitizeInfoRows(value: unknown): InfoRow[] {
+  if (!Array.isArray(value)) return []
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return []
+    const record = item as Record<string, unknown>
+    return [{
+      id: typeof record.id === 'string' && record.id ? record.id : crypto.randomUUID(),
+      code: typeof record.code === 'string' ? record.code : '',
+      label: typeof record.label === 'string' ? record.label : '',
+    }]
+  })
+}
+
+function sanitizeInfoData(value: unknown): InfoData {
+  const record = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  return INFO_TABLE_KEYS.reduce<InfoData>((result, key) => {
+    result[key] = sanitizeInfoRows(record[key])
+    return result
+  }, createInfoData())
 }
 
 function sanitizeVivoData(value: unknown): VivoData {
@@ -169,6 +211,19 @@ export async function loadChecklistItems(): Promise<ChecklistItem[]> {
 
 export function saveChecklistItems(items: ChecklistItem[]) {
   return writePanel(CHECKLIST_KEY, items.map(({ id, supplier }) => ({ id, supplier })))
+}
+
+export async function loadInfoData(): Promise<InfoData> {
+  const data = await readPanel(INFO_KEY)
+  return data === undefined ? createInfoData() : sanitizeInfoData(data)
+}
+
+export function saveInfoData(data: InfoData) {
+  const payload = INFO_TABLE_KEYS.reduce<InfoData>((result, key) => {
+    result[key] = data[key].map(({ id, code, label }) => ({ id, code, label }))
+    return result
+  }, createInfoData())
+  return writePanel(INFO_KEY, payload)
 }
 
 export function parseBrl(value: string) {

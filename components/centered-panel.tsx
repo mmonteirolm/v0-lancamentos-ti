@@ -15,7 +15,7 @@ export function CenteredPanel({
 }: {
   title: string
   subtitle?: string
-  size?: 'compact' | 'wide' | 'confirm'
+  size?: 'compact' | 'wide' | 'confirm' | 'full'
   initialFocusSelector?: string
   onClose: () => void
   children: ReactNode

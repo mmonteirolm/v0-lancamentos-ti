@@ -2,20 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, HardDriveDownload, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Building2, Check, ChevronLeft, ChevronRight, ClipboardCheck, Database, Download, HardDriveDownload, Info, Plus, Save, Smartphone, Trash2 } from 'lucide-react'
 import { digits, maskCnpj } from '@/lib/cnpj'
 import {
+  createInfoData,
   createVivoData,
   evaluateChecklist,
   formatBrl,
   isVivoRowValid,
   loadChecklistItems,
+  loadInfoData,
   loadVivoData,
   parseBrl,
   saveChecklistItems,
+  saveInfoData,
   saveVivoData,
   VIVO_ROW_COUNT,
   type ChecklistItem,
+  type InfoData,
   type VivoData,
 } from '@/lib/extras'
 import { initFileSync, notifyLocalChange } from '@/lib/file-sync'
@@ -24,6 +28,7 @@ import { buildSupplierLookup, loadSuppliers, type Supplier } from '@/lib/supplie
 import { BackupPanel } from './backup-panel'
 import { ChecklistPanel } from './checklist-panel'
 import { ConfirmRemoveDialog } from './confirm-remove-dialog'
+import { InfoPanel } from './info-panel'
 import { TableHorizontalScrollbar } from './table-horizontal-scrollbar'
 import { ThemeToggle } from './theme-toggle'
 import { VivoMovelPanel } from './vivo-movel-panel'
@@ -258,14 +263,17 @@ export function LaunchTable() {
   const [vivoLoadedMonth, setVivoLoadedMonth] = useState<string | null>(null)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
   const [checklistLoaded, setChecklistLoaded] = useState(false)
+  const [infoData, setInfoData] = useState<InfoData>(() => createInfoData())
+  const [infoLoaded, setInfoLoaded] = useState(false)
   const [supplierEditingId, setSupplierEditingId] = useState<string | null>(null)
-  const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | null>(null)
+  const [activePanel, setActivePanel] = useState<'vivo' | 'checklist' | 'info' | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<{ id: string; lineNumber: number } | null>(null)
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const skipVivoSaveRef = useRef<string | null>(null)
   const skipChecklistSaveRef = useRef(true)
+  const skipInfoSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
 
   useEffect(() => {
@@ -342,6 +350,21 @@ export function LaunchTable() {
   }, [])
 
   useEffect(() => {
+    let active = true
+    const applyInfoData = (saved: InfoData) => {
+      skipInfoSaveRef.current = true
+      setInfoData(saved)
+      setInfoLoaded(true)
+    }
+    loadInfoData().then((saved) => {
+      if (active) applyInfoData(saved)
+    }).catch(() => {
+      if (active) applyInfoData(createInfoData())
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     if (vivoLoadedMonth !== month) return
     if (skipVivoSaveRef.current === month) {
       skipVivoSaveRef.current = null
@@ -360,6 +383,16 @@ export function LaunchTable() {
     const timeout = window.setTimeout(() => { saveChecklistItems(checklistItems).catch(() => undefined) }, 250)
     return () => window.clearTimeout(timeout)
   }, [checklistItems, checklistLoaded])
+
+  useEffect(() => {
+    if (!infoLoaded) return
+    if (skipInfoSaveRef.current) {
+      skipInfoSaveRef.current = false
+      return
+    }
+    const timeout = window.setTimeout(() => { saveInfoData(infoData).catch(() => undefined) }, 250)
+    return () => window.clearTimeout(timeout)
+  }, [infoData, infoLoaded])
 
   useEffect(() => {
     if (!loaded) return
@@ -544,6 +577,17 @@ export function LaunchTable() {
             </strong>
             <small>{checklistHint}</small>
           </button>
+        </div>
+
+        <div className="toolbar-row">
+          <button
+            type="button"
+            className="button button-primary info-button"
+            aria-haspopup="dialog"
+            onClick={() => setActivePanel('info')}
+          >
+            <Info size={16} aria-hidden="true" /> Informações
+          </button>
           <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
           <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
         </div>
@@ -623,6 +667,9 @@ export function LaunchTable() {
           supplierNames={tableSupplierNames}
           onClose={closePanel}
         />
+      )}
+      {activePanel === 'info' && (
+        <InfoPanel data={infoData} onChange={setInfoData} onClose={closePanel} />
       )}
       {backupOpen && <BackupPanel onClose={closeBackupPanel} />}
       {pendingDelete && (
