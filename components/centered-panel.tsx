@@ -1,22 +1,39 @@
 'use client'
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Lock, LockOpen, X } from 'lucide-react'
 
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export function PanelLockButton({ locked, onToggle }: { locked: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`panel-lock ${locked ? 'locked' : ''}`}
+      aria-pressed={locked}
+      aria-label={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+      title={locked ? 'Desbloquear alterações' : 'Bloquear alterações'}
+      onClick={onToggle}
+    >
+      {locked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
+    </button>
+  )
+}
 
 export function CenteredPanel({
   title,
   subtitle,
   size = 'compact',
   initialFocusSelector,
+  headerAction,
   onClose,
   children,
 }: {
   title: string
   subtitle?: string
-  size?: 'compact' | 'wide' | 'confirm'
+  size?: 'compact' | 'wide' | 'confirm' | 'full'
   initialFocusSelector?: string
+  headerAction?: ReactNode
   onClose: () => void
   children: ReactNode
 }) {
@@ -74,9 +91,12 @@ export function CenteredPanel({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button ref={closeRef} type="button" className="panel-close" aria-label="Fechar painel" title="Fechar" onClick={onClose}>
-            <X size={17} />
-          </button>
+          <div className="panel-header-actions">
+            {headerAction}
+            <button ref={closeRef} type="button" className="panel-close" aria-label="Fechar painel" title="Fechar" onClick={onClose}>
+              <X size={17} />
+            </button>
+          </div>
         </header>
         <div className="panel-body">{children}</div>
       </section>

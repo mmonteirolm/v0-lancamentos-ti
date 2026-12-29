@@ -184,7 +184,12 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
 .month-picker span { min-width: 122px; text-align: center; font-size: 12px; font-weight: 700; }
 .icon-button { border: 0; background: transparent; color: var(--text-muted); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; }
 .icon-button:hover { background: var(--surface-hover); color: var(--text-strong); }
-.summary-row { flex: 0 0 auto; display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.summary-bar { flex: 0 0 auto; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.summary-row { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
+.toolbar-row { flex: 1 1 auto; min-width: 0; max-width: 100%; display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; margin-bottom: 0; }
+.toolbar-row .search-box { flex: 1 1 160px; max-width: 300px; min-width: 120px; margin-left: 0; }
+.toolbar-row .info-button { height: 34px; flex: 0 0 auto; }
+.toolbar-row .info-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .summary-card { flex: 0 0 auto; min-height: 62px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; box-shadow: var(--shadow-card); }
 .summary-card-count { width: 132px; }
 .summary-card-pre { width: 160px; }
@@ -309,12 +314,21 @@ col.col-supplier-cnpj { width: 220px; }
 .centered-panel { width: min(100%, 520px); max-height: min(84vh, 720px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-panel); overflow: hidden; }
 .centered-panel.panel-wide { width: min(100%, 480px); }
 .centered-panel.panel-confirm { width: min(100%, 390px); }
+.centered-panel.panel-full { width: min(100%, 1720px); height: min(92vh, 900px); max-height: 92vh; }
+.centered-panel.panel-full .panel-header { padding: 14px 20px 12px; }
+.centered-panel.panel-full .panel-body { flex: 1 1 0; min-height: 0; padding: 14px 16px 16px; overflow: auto; }
 .panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 18px 12px; border-bottom: 1px solid var(--border); background: var(--surface-soft); }
 .panel-header h2 { margin: 0; font-size: 14px; letter-spacing: .05em; font-weight: 700; color: var(--text-strong); text-transform: uppercase; }
 .panel-header p { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
 .panel-close { border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; flex: 0 0 auto; }
 .panel-close:hover { background: var(--surface-hover); color: var(--text-strong); }
 .panel-close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.panel-header-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.panel-lock { border: 1px solid var(--danger-border); background: var(--surface); color: var(--danger); width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; flex: 0 0 auto; transition: background .15s, border-color .15s, color .15s; }
+.panel-lock:hover { background: var(--danger-soft); border-color: var(--danger); }
+.panel-lock.locked { background: var(--danger); border-color: var(--danger); color: #fff; }
+.panel-lock.locked:hover { background: var(--danger-strong); border-color: var(--danger-strong); }
+.panel-lock:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
 .panel-body { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
 .panel-table-frame { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .panel-table { width: 100%; min-width: 0; table-layout: fixed; }
@@ -371,6 +385,50 @@ col.col-supplier-cnpj { width: 220px; }
 .panel-hint { font-size: 11px; color: var(--text-muted); }
 .panel-hint-missing { color: var(--danger); font-weight: 600; }
 .panel-hint-done { color: var(--success); font-weight: 600; }
+.info-grid { flex: 1 1 0; min-height: 520px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, .85fr); grid-template-rows: minmax(0, 1.16fr) minmax(0, .84fr); grid-template-areas: "products gerais servicos" "products capex remessas"; gap: 14px; }
+.info-products { grid-area: products; }
+.info-gerais { grid-area: gerais; }
+.info-servicos { grid-area: servicos; }
+.info-remessas { grid-area: remessas; }
+.info-capex { grid-area: capex; }
+.info-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-card); }
+.info-card-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
+.info-card-title { min-width: 0; }
+.info-card-head h3 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: -.01em; color: var(--text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-card-head p { margin: 2px 0 0; font-size: 10.5px; line-height: 1.35; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info-add { flex: 0 0 auto; height: 30px; padding: 0 9px; font-size: 11px; }
+.info-table-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
+.info-table-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.info-table-scroll::-webkit-scrollbar-track { background: var(--surface-sunken); }
+.info-table-scroll::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; border: 2px solid var(--surface-sunken); }
+.info-table-scroll::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+.info-table { min-width: 0; }
+.info-table th { height: 32px; padding: 0 10px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; background: var(--thead-bg); color: var(--thead-text); }
+.info-table td { height: 42px; padding: 0 5px; }
+.info-table .info-input { height: 30px; padding: 0 7px; border-color: var(--border); background: var(--surface-soft); }
+.info-table .info-input:hover { border-color: var(--border-strong); background: var(--input-bg); }
+.info-table .info-input:focus { border-color: var(--focus); background: var(--input-bg); box-shadow: 0 0 0 2px var(--focus-ring); }
+.info-table .info-input[readonly], .info-table .info-input[readonly]:hover, .info-table .info-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
+.info-code-input { font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.checklist-table .panel-input[readonly], .checklist-table .panel-input[readonly]:hover, .checklist-table .panel-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
+.info-col-code { width: 110px; }
+.info-products .info-col-code, .info-remessas .info-col-code { width: 140px; }
+.info-col-action { width: 40px; }
+.info-table td.info-row-action { padding: 0; text-align: center; }
+.info-delete { margin: 0 auto; }
+.info-empty { height: 120px; padding: 18px 16px !important; white-space: normal; line-height: 1.5; }
+.capex-col-label { width: 132px; }
+.capex-table { width: 100%; min-width: 0; height: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; }
+.capex-table th, .capex-table td { height: auto; padding: 11px 14px; border-bottom: 1px solid var(--border); text-align: left; white-space: normal; vertical-align: middle; }
+.capex-table thead th { padding: 12px 14px; text-align: center; background: var(--thead-bg); color: var(--thead-text); font-size: 13px; font-weight: 800; letter-spacing: .02em; text-transform: none; }
+.info-capex .capex-table tbody th { background: var(--surface-soft); color: var(--text-strong); font-size: 12px; font-weight: 750; }
+.info-capex .capex-table tbody td { background: var(--surface); color: var(--text); line-height: 1.5; }
+.info-capex .capex-table tbody tr:hover th { background: var(--surface-soft); }
+.info-capex .capex-table tbody tr:hover td { background: var(--surface); }
+.info-capex .capex-table td.capex-intro, .info-capex .capex-table tbody tr:hover td.capex-intro { text-align: center; background: var(--surface-soft); color: var(--text-strong); font-weight: 600; }
+.capex-table tbody tr:last-child th, .capex-table tbody tr:last-child td { border-bottom: 0; }
+.capex-code { display: inline-block; margin-left: 4px; padding: 2px 7px; border-radius: 4px; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 800; letter-spacing: .03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.capex-description { color: var(--text-strong); font-weight: 700; }
 .backup-actions { display: flex; flex-direction: column; gap: 8px; }
 .backup-action { justify-content: flex-start; height: auto; min-height: 46px; padding: 8px 12px; white-space: normal; text-align: left; }
 .backup-action-label { display: flex; flex-direction: column; gap: 1px; }
@@ -448,4 +506,29 @@ col.col-supplier-cnpj { width: 220px; }
   .vivo-line-label { padding-left: 8px !important; font-size: 10px; }
   .confirm-actions .button { flex: 1 1 auto; }
   .panel-footer .button { flex: 1 1 auto; }
+}
+@media (max-width: 1080px) {
+  .centered-panel.panel-full { width: min(100%, 900px); }
+  .info-grid { flex: none; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas: "products products" "gerais servicos" "capex capex" "remessas remessas"; }
+  .info-products { height: 330px; }
+  .info-gerais, .info-servicos, .info-remessas { height: 270px; }
+  .info-capex { height: auto; }
+  .capex-table { height: auto; }
+}
+@media (max-width: 680px) {
+  .centered-panel.panel-full { width: 100%; height: calc(100dvh - 24px); max-height: none; border-radius: 10px; }
+  .centered-panel.panel-full .panel-header { padding: 12px 14px 10px; }
+  .centered-panel.panel-full .panel-body { padding: 12px; }
+  .info-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "products" "gerais" "servicos" "capex" "remessas"; gap: 10px; }
+  .info-products, .info-gerais, .info-servicos, .info-remessas { height: 240px; }
+  .info-card-head { padding: 9px 10px; }
+  .info-add { height: 28px; padding: 0 8px; font-size: 10.5px; }
+  .capex-col-label { width: 98px; }
+  .capex-table th, .capex-table td { padding: 9px 10px; font-size: 12px; }
+  .summary-bar { flex-direction: column; align-items: stretch; }
+  .summary-row, .toolbar-row { width: 100%; flex: none; }
+  .toolbar-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .toolbar-row .info-button { width: 100%; }
+  .toolbar-row .search-box { width: 100%; max-width: none; flex: none; }
+  .toolbar-row .toolbar-actions { width: 100%; }
 }

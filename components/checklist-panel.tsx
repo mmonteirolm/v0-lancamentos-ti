@@ -2,15 +2,19 @@
 
 import { Plus, Trash2 } from 'lucide-react'
 import { createChecklistItem, evaluateChecklist, type ChecklistItem } from '@/lib/extras'
-import { CenteredPanel } from './centered-panel'
+import { CenteredPanel, PanelLockButton } from './centered-panel'
 
 export function ChecklistPanel({
   items,
+  locked,
+  onToggleLock,
   onChange,
   supplierNames,
   onClose,
 }: {
   items: ChecklistItem[]
+  locked: boolean
+  onToggleLock: () => void
   onChange: (items: ChecklistItem[]) => void
   supplierNames: string[]
   onClose: () => void
@@ -33,6 +37,7 @@ export function ChecklistPanel({
       subtitle="Fornecedores cadastrados por você neste checklist. O status considera apenas o mês selecionado."
       size="wide"
       onClose={onClose}
+      headerAction={<PanelLockButton locked={locked} onToggle={onToggleLock} />}
     >
       <div className="panel-table-frame">
         <table className="panel-table checklist-table">
@@ -60,16 +65,19 @@ export function ChecklistPanel({
                       placeholder="Nome do fornecedor"
                       maxLength={140}
                       autoComplete="off"
+                      readOnly={locked}
                     />
-                    <button
-                      type="button"
-                      className="row-delete supplier-delete panel-delete"
-                      aria-label={`Remover ${item.supplier.trim() || 'fornecedor'}`}
-                      title="Remover fornecedor"
-                      onClick={() => removeItem(item.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!locked && (
+                      <button
+                        type="button"
+                        className="row-delete supplier-delete panel-delete"
+                        aria-label={`Remover ${item.supplier.trim() || 'fornecedor'}`}
+                        title="Remover fornecedor"
+                        onClick={() => removeItem(item.id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </td>
                   <td>
                     <div className="panel-status-cell">
@@ -83,7 +91,9 @@ export function ChecklistPanel({
             })}
             {items.length === 0 && (
               <tr>
-                <td colSpan={2} className="empty-row">Nenhum fornecedor no checklist. Use “Adicionar fornecedor”.</td>
+                <td colSpan={2} className="empty-row">
+                  {locked ? 'Nenhum fornecedor no checklist. Desbloqueie para adicionar.' : 'Nenhum fornecedor no checklist. Use “Adicionar fornecedor”.'}
+                </td>
               </tr>
             )}
           </tbody>
@@ -91,11 +101,13 @@ export function ChecklistPanel({
       </div>
 
       <div className="panel-footer">
-        <button type="button" className="button button-outline" onClick={() => onChange([...items, createChecklistItem()])}>
-          <Plus size={15} /> Adicionar fornecedor
-        </button>
+        {!locked && (
+          <button type="button" className="button button-outline" onClick={() => onChange([...items, createChecklistItem()])}>
+            <Plus size={15} /> Adicionar fornecedor
+          </button>
+        )}
         {evaluation.total === 0
-          ? <span className="panel-hint">Cadastre fornecedores para acompanhar o mês.</span>
+          ? <span className="panel-hint">{locked ? 'Checklist travado. Desbloqueie para cadastrar fornecedores.' : 'Cadastre fornecedores para acompanhar o mês.'}</span>
           : evaluation.missing > 0
             ? <span className="panel-hint panel-hint-missing">{evaluation.missing} {plural}</span>
             : <span className="panel-hint panel-hint-done">Todos os fornecedores foram lançados neste mês.</span>}
