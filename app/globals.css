@@ -184,9 +184,10 @@ h1 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.1; letter-spacing: -.02
 .month-picker span { min-width: 122px; text-align: center; font-size: 12px; font-weight: 700; }
 .icon-button { border: 0; background: transparent; color: var(--text-muted); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; }
 .icon-button:hover { background: var(--surface-hover); color: var(--text-strong); }
-.summary-row { flex: 0 0 auto; display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.toolbar-row { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.toolbar-row .search-box { flex: 0 1 300px; max-width: 300px; }
+.summary-bar { flex: 0 0 auto; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.summary-row { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
+.toolbar-row { flex: 1 1 auto; min-width: 0; max-width: 100%; display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; margin-bottom: 0; }
+.toolbar-row .search-box { flex: 1 1 160px; max-width: 300px; min-width: 120px; margin-left: 0; }
 .toolbar-row .info-button { height: 34px; flex: 0 0 auto; }
 .toolbar-row .info-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .summary-card { flex: 0 0 auto; min-height: 62px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; box-shadow: var(--shadow-card); }
@@ -378,7 +379,7 @@ col.col-supplier-cnpj { width: 220px; }
 .panel-hint { font-size: 11px; color: var(--text-muted); }
 .panel-hint-missing { color: var(--danger); font-weight: 600; }
 .panel-hint-done { color: var(--success); font-weight: 600; }
-.info-grid { flex: 1 1 0; min-height: 520px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, .85fr); grid-template-rows: minmax(0, 1.16fr) minmax(0, .84fr); grid-template-areas: "products gerais servicos" "remessas capex capex"; gap: 14px; }
+.info-grid { flex: 1 1 0; min-height: 520px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, .85fr); grid-template-rows: minmax(0, 1.16fr) minmax(0, .84fr); grid-template-areas: "products gerais servicos" "products capex remessas"; gap: 14px; }
 .info-products { grid-area: products; }
 .info-gerais { grid-area: gerais; }
 .info-servicos { grid-area: servicos; }
@@ -516,7 +517,9 @@ col.col-supplier-cnpj { width: 220px; }
   .info-add { height: 28px; padding: 0 8px; font-size: 10.5px; }
   .capex-col-label { width: 98px; }
   .capex-table th, .capex-table td { padding: 9px 10px; font-size: 12px; }
-  .toolbar-row { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 8px; }
+  .summary-bar { flex-direction: column; align-items: stretch; }
+  .summary-row, .toolbar-row { width: 100%; flex: none; }
+  .toolbar-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
   .toolbar-row .info-button { width: 100%; }
   .toolbar-row .search-box { width: 100%; max-width: none; flex: none; }
   .toolbar-row .toolbar-actions { width: 100%; }

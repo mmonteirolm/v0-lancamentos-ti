@@ -542,6 +542,7 @@ export function LaunchTable() {
           </div>
         </div>
 
+        <div className="summary-bar">
         <div className="summary-row">
           <div className="summary-card summary-card-count"><span>Lançamentos</span><strong>{entries.length}</strong><small>linhas neste mês</small></div>
           <div className="summary-card summary-card-pre"><span>Pré-notas concluídas</span><strong>{finished}<small className="summary-suffix"> / {entries.length}</small></strong><small>marcadas como feitas</small></div>
@@ -590,6 +591,7 @@ export function LaunchTable() {
           </button>
           <label className="search-box"><span className="sr-only">Buscar lançamentos</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar NF, pedido, CNPJ…" /></label>
           <div className="toolbar-actions"><button className="button button-outline" onClick={() => setEntries((current) => [...current, ...Array.from({ length: 5 }, createEntry)])}><Plus size={16} /> Adicionar 5 linhas</button><button className="button button-primary" onClick={() => setEntries((current) => [...current, createEntry()])}><Plus size={16} /> Nova linha</button></div>
+        </div>
         </div>
 
         <div className="table-frame">
