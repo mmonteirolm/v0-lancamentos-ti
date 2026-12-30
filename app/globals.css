@@ -418,6 +418,7 @@ col.col-supplier-cnpj { width: 220px; }
 .checklist-table .panel-input[readonly], .checklist-table .panel-input[readonly]:hover, .checklist-table .panel-input[readonly]:focus { border-color: transparent; background: transparent; box-shadow: none; cursor: default; }
 .info-col-code { width: 110px; }
 .info-products .info-col-code, .info-remessas .info-col-code { width: 140px; }
+.info-servicos .info-col-code { width: 200px; }
 .info-col-action { width: 40px; }
 .info-table td.info-row-action { padding: 0; text-align: center; }
 .info-delete { margin: 0 auto; }
@@ -528,6 +529,7 @@ col.col-supplier-cnpj { width: 220px; }
   .info-products, .info-gerais, .info-servicos, .info-remessas { height: 240px; }
   .info-card-head { padding: 9px 10px; }
   .info-add { height: 28px; padding: 0 8px; font-size: 10.5px; }
+  .info-servicos .info-col-code { width: 150px; }
   .capex-col-label { width: 98px; }
   .capex-table th, .capex-table td { padding: 9px 10px; font-size: 12px; }
   .summary-bar { flex-direction: column; align-items: stretch; }
