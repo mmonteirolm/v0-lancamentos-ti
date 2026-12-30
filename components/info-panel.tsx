@@ -13,22 +13,22 @@ type InfoField = {
 
 const PRODUCT_FIELDS: InfoField[] = [
   { key: 'code', heading: 'Código', placeholder: 'Código' },
-  { key: 'label', heading: 'Código', placeholder: 'Código' },
+  { key: 'label', heading: 'Produto', placeholder: 'Produto' },
 ]
 
 const GENERAL_FIELDS: InfoField[] = [
-  { key: 'label', heading: 'Código', placeholder: 'Código' },
+  { key: 'label', heading: 'Natureza', placeholder: 'Natureza' },
   { key: 'code', heading: 'Código', placeholder: 'Código' },
 ]
 
 const SERVICE_FIELDS: InfoField[] = [
-  { key: 'label', heading: 'Código', placeholder: 'Código' },
+  { key: 'label', heading: 'Serviço', placeholder: 'Serviço' },
   { key: 'code', heading: 'Código', placeholder: 'Código' },
 ]
 
 const REMITTANCE_FIELDS: InfoField[] = [
   { key: 'code', heading: 'Código', placeholder: 'Código' },
-  { key: 'label', heading: 'Código', placeholder: 'Código' },
+  { key: 'label', heading: 'Produto', placeholder: 'Produto' },
 ]
 
 function CodeTable({
