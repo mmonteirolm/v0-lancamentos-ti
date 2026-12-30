@@ -12,10 +12,12 @@ import {
   isVivoRowValid,
   loadChecklistItems,
   loadInfoData,
+  loadLastMonth,
   loadVivoData,
   parseBrl,
   saveChecklistItems,
   saveInfoData,
+  saveLastMonth,
   saveVivoData,
   VIVO_ROW_COUNT,
   type ChecklistItem,
@@ -253,6 +255,7 @@ function DateInput({ value, label, mode, year, onChange }: { value: string; labe
 
 export function LaunchTable() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [monthRestored, setMonthRestored] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([])
   const [loaded, setLoaded] = useState(false)
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
@@ -274,6 +277,7 @@ export function LaunchTable() {
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const pendingMonthSaveRef = useRef<{ month: string; entries: Entry[] } | null>(null)
   const skipVivoSaveRef = useRef<string | null>(null)
+  const skipLastMonthSaveRef = useRef(true)
   const skipChecklistSaveRef = useRef(true)
   const skipInfoSaveRef = useRef(true)
   const supplierLookup = useMemo(() => buildSupplierLookup(suppliers), [suppliers])
@@ -284,6 +288,28 @@ export function LaunchTable() {
 
   useEffect(() => {
     let active = true
+    loadLastMonth().then((saved) => {
+      if (!active) return
+      if (saved) setMonth(saved)
+      setMonthRestored(true)
+    }).catch(() => {
+      if (active) setMonthRestored(true)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!monthRestored) return
+    if (skipLastMonthSaveRef.current) {
+      skipLastMonthSaveRef.current = false
+      return
+    }
+    saveLastMonth(month).catch(() => undefined)
+  }, [month, monthRestored])
+
+  useEffect(() => {
+    if (!monthRestored) return
+    let active = true
     setLoaded(false)
     loadMonth(month).then((saved) => {
       if (!active) return
@@ -293,7 +319,7 @@ export function LaunchTable() {
       if (active) { setEntries(Array.from({ length: 5 }, createEntry)); setLoaded(true); setSaveState('error') }
     })
     return () => { active = false }
-  }, [month])
+  }, [month, monthRestored])
 
   useEffect(() => {
     let active = true
@@ -321,6 +347,7 @@ export function LaunchTable() {
   }, [])
 
   useEffect(() => {
+    if (!monthRestored) return
     let active = true
     setVivoLoadedMonth(null)
     const applyVivoData = (saved: VivoData | null) => {
@@ -334,7 +361,7 @@ export function LaunchTable() {
       if (active) applyVivoData(null)
     })
     return () => { active = false }
-  }, [month])
+  }, [month, monthRestored])
 
   useEffect(() => {
     let active = true
@@ -397,7 +424,7 @@ export function LaunchTable() {
   }, [infoData, infoLoaded])
 
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || !monthRestored) return
     pendingMonthSaveRef.current = { month, entries }
     setSaveState('saving')
     const timeout = window.setTimeout(() => {
@@ -405,7 +432,7 @@ export function LaunchTable() {
       saveMonth(month, entries).then(() => setSaveState('saved')).catch(() => setSaveState('error'))
     }, 350)
     return () => window.clearTimeout(timeout)
-  }, [entries, loaded, month])
+  }, [entries, loaded, month, monthRestored])
 
   useEffect(() => () => {
     const pending = pendingMonthSaveRef.current
