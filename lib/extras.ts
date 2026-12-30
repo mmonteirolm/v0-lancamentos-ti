@@ -48,6 +48,7 @@ type PanelRecord = {
 const VIVO_KEY_PREFIX = 'vivo-movel'
 const CHECKLIST_KEY = 'checklist'
 const INFO_KEY = 'info-tables'
+const LAST_MONTH_KEY = 'ui-last-month'
 const INFO_TABLE_KEYS: InfoTableKey[] = ['produtos', 'gerais', 'servicos', 'remessas']
 let writeQueue: Promise<void> = Promise.resolve()
 
@@ -185,6 +186,15 @@ function deletePanel(id: string): Promise<void> {
   })
 
   return writeQueue
+}
+
+export async function loadLastMonth(): Promise<string | null> {
+  const data = await readPanel(LAST_MONTH_KEY)
+  return typeof data === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(data) ? data : null
+}
+
+export function saveLastMonth(month: string) {
+  return writePanel(LAST_MONTH_KEY, month)
 }
 
 export async function loadVivoData(month: string): Promise<VivoData | null> {
